@@ -117,3 +117,22 @@ export function rasterInfo(b){
   dimensions(w,h);
   return {format:f,width:o>=5?h:w,height:o>=5?w:h,orientation:o,alpha};
 }
+
+// Strip ancillary metadata whose decompression or parsing isn't needed to draw pixels.
+// Keep image data, palette, transparency and uncompressed standard colour-space hints.
+const ancillaryMetadata=new Set(['iCCP','zTXt','iTXt','tEXt','eXIf']);
+export function rasterInputBlob(bytes,source,info){
+  if(info.format!=='png')return source.slice(0,source.size,MIME[info.format]);
+  const d=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),parts=[];
+  let start=0;
+  for(let p=8;p<bytes.length;){
+    const end=p+12+d.getUint32(p),id=tag(bytes,p+4);
+    if(ancillaryMetadata.has(id)){
+      if(p>start)parts.push(source.slice(start,p));
+      start=end;
+    }
+    p=end;
+  }
+  if(start<source.size)parts.push(source.slice(start));
+  return new Blob(parts,{type:MIME.png});
+}

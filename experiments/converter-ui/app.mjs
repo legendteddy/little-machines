@@ -626,13 +626,14 @@ async function add(file) {
     if(rasterPrefix(header)){
       job.raster=true;
       rasterModule??=await import('./raster.mjs');
-      const info=rasterModule.rasterInfo(new Uint8Array(await file.arrayBuffer()));
+      const data=new Uint8Array(await file.arrayBuffer());
+      const info=rasterModule.rasterInfo(data);
       const targets=await rasterCapabilities();
       if(!jobs.includes(job))return;
       job.rasterInfo=info;job.format=info.format;
       job.rasterTargets=targets.filter(f=>f!==info.format);
       job.settings={width:info.width,height:info.height,quality:85,background:'white',lock:true,resize:false};
-      job.sourceUrl=URL.createObjectURL(file.slice(0,file.size,rasterModule.MIME[info.format]));
+      job.sourceUrl=URL.createObjectURL(rasterModule.rasterInputBlob(data,file,info));
       const suggested=(info.format==='webp'?'png':'webp');
       const preferred=job.rasterTargets.includes(suggested)?suggested:job.rasterTargets[0];
       for(const f of job.rasterTargets)targetSelect.add(new Option(labels[f]+(f===preferred?' · Suggested':''),'image-'+f));

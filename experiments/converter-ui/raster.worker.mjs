@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import {MIME,RASTER_OUTPUT,dimensions,rasterInfo} from './raster.mjs';
+import {MIME,RASTER_OUTPUT,dimensions,rasterInfo,rasterInputBlob} from './raster.mjs';
 async function encode(canvas,target,quality){
   if(!Object.hasOwn(MIME,target))throw Error('Choose PNG, JPEG or WebP.');
   const blob=await canvas.convertToBlob({type:MIME[target],...(target==='png'?{}:{quality})});
@@ -23,7 +23,7 @@ self.onmessage=async ({data:r})=>{
     const info=rasterInfo(source);
     const [w,h]=dimensions(r.width,r.height);
     if(!Number.isInteger(r.quality)||r.quality<1||r.quality>100||!['white','black'].includes(r.background))throw Error('Check the image settings.');
-    const input=new Blob([source],{type:MIME[info.format]});
+    const input=rasterInputBlob(source,new Blob([source]),info);
     try{bitmap=await createImageBitmap(input,{imageOrientation:'from-image'});}
     catch{throw Error('This browser could not decode the image. Re-export the original as a supported still image.');}
     if(bitmap.width!==info.width||bitmap.height!==info.height)throw Error('The browser did not decode the expected EXIF orientation or dimensions. Rotate and re-export the original.');

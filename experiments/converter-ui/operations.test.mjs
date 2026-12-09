@@ -174,3 +174,21 @@ test('batch ZIP bounds and collision-safe flat names',async()=>{
   const next=offset+46+n;
   assert.equal(zip.toString('ascii',next+46,eocd),'drawing-converted (2).dxf');
 });
+
+test('raster preflight rejects oversized/malformed files and removes unneeded compressed metadata',async()=>{
+  const {rasterInfo,rasterInputBlob}=await import('./raster.mjs');
+  const sig=Buffer.from([137,80,78,71,13,10,26,10]);
+  const chunk=(tag,bytes)=>{
+    const out=Buffer.alloc(12+bytes.length);
+    out.writeUInt32BE(bytes.length,0);out.write(tag,4);bytes.copy(out,8);return out;
+  };
+  const h=Buffer.alloc(13);h.writeUInt32BE(4);h.writeUInt32BE(2,4);h[8]=8;h[9]=6;
+  const build=(...items)=>Buffer.concat([sig,chunk('IHDR',h),...items,chunk('IDAT',Buffer.from([1])),chunk('IEND',Buffer.alloc(0))]);
+  const src=build(chunk('iCCP',Buffer.from('compressed profile')),chunk('zTXt',Buffer.from('compressed text')));
+  const info=rasterInfo(src);
+  assert.deepEqual(info,{format:'png',width:4,height:2,orientation:1,alpha:true});
+  assert.deepEqual(Buffer.from(await (await rasterInputBlob(src,new Blob([src]),info)).arrayBuffer()),build());
+  assert.throws(()=>rasterInfo(src.subarray(0,-2)),/malformed/);
+  assert.throws(()=>rasterInfo(build(chunk('acTL',Buffer.alloc(8)))),/Animated/);
+  h.writeUInt32BE(16384);assert.throws(()=>rasterInfo(build()),/13 megapixels/);
+});
