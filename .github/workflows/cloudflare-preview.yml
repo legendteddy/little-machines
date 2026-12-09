@@ -1,0 +1,88 @@
+name: Cloudflare public development preview
+on:
+  push:
+    branches: ['agents/product-preview']
+    paths: ['experiments/product-preview/deploy-request.json']
+permissions:
+  contents: read
+concurrency:
+  group: little-machines-cloudflare-deploy
+  cancel-in-progress: false
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment:
+      name: cloudflare-preview
+      url: https://little-machines-651.pages.dev/
+    env:
+      CARGO_BUILD_JOBS: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify explicit release request and exact source checkpoint
+        run: |
+          python3 - <<'PY'
+          import json, subprocess, re
+          from pathlib import Path
+          p=Path('experiments/product-preview/deploy-request.json')
+          approved=json.loads(p.read_text())['reviewed_candidate']
+          assert re.fullmatch('[0-9a-f]{40}',approved)
+          assert subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()==approved
+          assert subprocess.check_output(['git','diff','--name-only','HEAD^','HEAD'],text=True).splitlines()==[str(p)]
+          PY
+      - name: Pinned test dependencies and contracts
+        run: |
+          set -euo pipefail
+          node --version
+          python3 -m venv /tmp/product-venv
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
+          /tmp/product-venv/bin/playwright install chromium
+          npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
+          for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
+          node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
+      - name: Locked browser engine builds
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+          curl -fsSL --max-time 90 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz -o /tmp/bindgen.tar.gz
+          echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/bindgen.tar.gz' | sha256sum -c -
+          mkdir /tmp/bindgen
+          tar -xzf /tmp/bindgen.tar.gz -C /tmp/bindgen --strip-components=1
+          python3 experiments/cad-reuse/build-assets.py --bindgen /tmp/bindgen/wasm-bindgen --engine both
+      - name: Exact locked dependency licence inventory
+        run: python3 experiments/product-preview/license-audit.py
+      - name: Existing hybrid and planar browser regressions
+        run: |
+          set -euo pipefail
+          /tmp/product-venv/bin/python experiments/cad-reuse/hybrid-test.py /tmp/hybrid-qa --browser chromium --dwg
+          /tmp/product-venv/bin/python experiments/converter-ui/test.py --browser chromium
+      - name: Assemble and exercise actual static product
+        run: |
+          set -euo pipefail
+          python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+          echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
+          echo 'Exact source and licence bundle tested; no engine artifacts uploaded to GitHub.'
+      - name: Install official pinned Pages CLI without deployment credentials
+        run: npm install --prefix /tmp/pages-cli --no-save --ignore-scripts --no-audit --no-fund wrangler@4.171.1
+      - name: Publish verified static candidate to existing Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 experiments/product-preview/deploy.py /tmp/little-machines-site /tmp/pages-cli/node_modules/.bin/wrangler
+      - name: Verify actual HTTPS response policies and browser conversions
+        run: |
+          set -euo pipefail
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --live-url https://little-machines-651.pages.dev --screenshots /tmp/live-product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+      - name: Upload synthetic browser screenshots only
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-product-ui-screenshots-${{ github.run_id }}
+          path: /tmp/live-product-screenshots/*.png
+          retention-days: 7
+          if-no-files-found: warn
