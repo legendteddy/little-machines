@@ -17,7 +17,7 @@ The first application is a professional file converter, with CAD interchange as 
 - [Agent instructions](AGENTS.md) — contribution and execution rules.
 - [Capability manifest](capabilities.json) — current availability, not a marketing list.
 
-The website will process files on-device, without mandatory accounts, file uploads or dedicated processing servers. No video conversion. No PWA/offline workspace requirement.
+The website will process files on-device, without mandatory accounts, file uploads or dedicated processing servers. No video conversion. No PWA/offline workspace requirement. Optional opt-in technical telemetry is planned, not active; no file contents, filenames or personal tracking.
 
 Little Machines is a provisional brand. Application names, logos and design tokens must be separable from processing logic.
 

@@ -11,6 +11,7 @@ Baseline 2026-12-09. Desk research only; no conversion engines installed or test
 | Browser memory/CPU | High | Resource budgets, cancellation, bounded queue, representative tests |
 | Confidentiality | High | No file egress, private fixtures excluded, secure preview, explicit cloud-browser distinction |
 | Local MCP path security | High | Canonical allowlisted roots, symlink and overwrite tests, no implicit network or shell |
+| Optional telemetry | Medium/high | Consent, strict event allowlist, metadata/retention review, free-tier limits, no file egress; provider unselected, activation pending approval |
 | Static hosting | Medium/high | Asset/bandwidth limits, headers, hosting terms, portability; no paid resources without approval |
 | WebMCP portability | Medium | Optional early-preview browser feature; feature detection and fallback |
 | Scope creep | High | Vertical slice first; independent app admission criteria; no empty frameworks |

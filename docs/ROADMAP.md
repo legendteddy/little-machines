@@ -33,6 +33,10 @@ M2 includes basic agent-friendly UI and machine-readable discovery. Do not publi
 
 Apply maturity separately to applications and operation/version/runtime combinations. A stable application may contain explicitly separated experimental operations. Capability discovery exposes actual availability and maturity; Smart Mode must never silently route through experimental operations. Promotion requires recorded test evidence and review; regressions may trigger demotion or withdrawal. Showcase stable applications by default; a future Lab section may expose approved experiments. No public deployment is authorised merely by this classification.
 
+## Telemetry milestone
+
+After the first verified operations exist, evaluate a free-tier privacy-preserving receiver and event schema. Prioritise local diagnostic records first. Require owner approval of the provider, published privacy notice, retention policy, costs/limits and security evidence before enabling telemetry. Verify no requests before consent, no disallowed fields, withdrawal, rejection of malformed events, failure isolation and no loss of functionality when disabled. No telemetry deployment or ongoing monitoring is authorised by this milestone.
+
 ## Release gates
 
 - Reproducible builds, pinned dependencies, source/notices and licence review.

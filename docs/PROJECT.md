@@ -6,7 +6,7 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 
 ## Non-negotiable product rules
 
-- Browser-first public website with on-device processing, no required file uploads, accounts, tracking, ads, artificial quotas, subscriptions or dedicated processing server. Free access; optional donations, sponsorship and commercial support subject to hosting terms. No video conversion. Do not add costs without approval.
+- Browser-first public website with on-device processing, no required file uploads, accounts, personal tracking, ads, artificial quotas, subscriptions or dedicated processing server. Free access; optional donations, sponsorship and commercial support subject to hosting terms. No video conversion. Do not add costs without approval.
 - Online website only: no offline/PWA or persistent workspace requirement. Ordinary browser caching is fine; no silent persistent document storage.
 - Distinctive, functional, accessible design; no AI-slop naming, marketing, decorative template UI, fake metrics, placeholder controls or shallow features. Brand is provisional.
 - Original files are immutable by default. Significant information loss is explained before conversion; invalid outputs are blocked. Never promise universal reversibility.
@@ -47,6 +47,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 25. Professional traceability and reproducibility: optional human-readable and machine-readable processing records with file checksums, engine versions, resolved settings, route, validation evidence, warnings and identified changes. Reproduce operations where deterministic execution is supported; no guarantee of identical outputs otherwise. Reports remain local and are not persistently stored by default.
 
 26. Adaptive proactive assistance: detect and diagnose domain-specific problems, recommend relevant improvements, automatically correct explicitly permitted low-risk errors in derived outputs, and verify and report corrections. Require approval for consequential or uncertain changes, preserve originals, prefer reliable algorithms, and avoid intrusive or repetitive suggestions.
+
+27. Privacy-preserving automatic telemetry after explicit, revocable opt-in; strictly allowlisted technical events, sanitised voluntary diagnostics, no file contents, filenames, checksums, paths, personal tracking or persistent identifiers. No data monetisation. Declining or withdrawing consent must not reduce functionality. Optional telemetry receiver is the sole narrowly scoped exception to static-only service infrastructure; no remote file processing. Free tier preferred; provider activation and any expense require approval. Use aggregate evidence for failure analysis and prioritisation. Support voluntary community feedback and reviewed contributions without automatically expanding scope.
 
 ## Application admission test
 
