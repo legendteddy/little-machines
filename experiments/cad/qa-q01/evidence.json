@@ -1,0 +1,755 @@
+{
+  "baseline": "6978ea5cc2d6e3b118f7888efdf76c45e28530ec",
+  "ezdxf": "1.4.4",
+  "public": {
+    "fixtures": {
+      "2000": {
+        "conversion_comparison": {
+          "checked_model": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "INSERT": 8,
+            "LINE": 1,
+            "LWPOLYLINE": 8,
+            "POINT": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "output_audit",
+            "geometry_mismatches",
+            "unchecked_geometry_by_type",
+            "paper_space_mismatches",
+            "block_definition_mismatches",
+            "metadata_mismatches",
+            "unchecked_material",
+            "space_difference:block:*D10",
+            "space_difference:block:*D11",
+            "space_difference:block:*D12",
+            "space_difference:block:*D3",
+            "space_difference:block:*D4",
+            "space_difference:block:*D5",
+            "space_difference:block:*D6",
+            "space_difference:block:*D7",
+            "space_difference:block:*D8",
+            "space_difference:block:*D9",
+            "space_difference:block:*T13",
+            "space_difference:block:CIRKLO_PUNKTOJ",
+            "space_difference:block:bloko",
+            "space_difference:paper:Layout1",
+            "space_difference:paper:Layout2"
+          ],
+          "model_mismatches": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "LWPOLYLINE": 2
+          },
+          "output_audit": {
+            "errors": 0,
+            "fixes": 183
+          },
+          "property_mismatches": [
+            "5:ARC:start_angle",
+            "6:LWPOLYLINE:points",
+            "9:ELLIPSE:extrusion",
+            "64:LWPOLYLINE:points"
+          ],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 275,
+          "unchecked_model": {
+            "3DFACE": 2,
+            "3DSOLID": 1,
+            "ACAD_TABLE": 1,
+            "ARC": 1,
+            "ARC_DIMENSION": 1,
+            "ATTDEF": 2,
+            "DIMENSION": 9,
+            "HATCH": 1,
+            "INSERT": 2,
+            "LIGHT": 1,
+            "LINE": 7,
+            "LWPOLYLINE": 3,
+            "MLINE": 1,
+            "MTEXT": 1,
+            "MULTILEADER": 1,
+            "POLYLINE": 2,
+            "RAY": 1,
+            "REGION": 2,
+            "SOLID": 1,
+            "SPLINE": 2,
+            "TEXT": 2,
+            "TOLERANCE": 1,
+            "WIPEOUT": 2,
+            "XLINE": 1
+          }
+        },
+        "converted_dxf": {
+          "bytes": 1318940,
+          "git_blob": "be920952326f08ff895af710f8b3d05f6ec468f3",
+          "sha256": "c28386e1dadef30610d01f59ead15752dd4ac4fc90c3f1ba6c30b03bd5d8e8a4"
+        },
+        "reference_dxf": {
+          "bytes": 1387952,
+          "git_blob": "70a2c625227cae86ab28254f0754538a7259cb16",
+          "sha256": "43284cbdddbeb8720a4895be73f493fc94e670909e76f5871fdcd87b25170597"
+        },
+        "self_comparison": {
+          "checked_model": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "INSERT": 8,
+            "LINE": 1,
+            "LWPOLYLINE": 8,
+            "POINT": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "unchecked_geometry_by_type",
+            "paper_space_mismatches",
+            "block_definition_mismatches",
+            "unchecked_material",
+            "space_difference:block:*D10",
+            "space_difference:block:*D11",
+            "space_difference:block:*D12",
+            "space_difference:block:*D3",
+            "space_difference:block:*D4",
+            "space_difference:block:*D5",
+            "space_difference:block:*D6",
+            "space_difference:block:*D7",
+            "space_difference:block:*D8",
+            "space_difference:block:*D9",
+            "space_difference:block:*T13",
+            "space_difference:block:bloko",
+            "space_difference:paper:Layout1",
+            "space_difference:paper:Layout2"
+          ],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": [],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 282,
+          "unchecked_model": {
+            "3DFACE": 2,
+            "3DSOLID": 1,
+            "ACAD_TABLE": 1,
+            "ARC": 1,
+            "ARC_DIMENSION": 1,
+            "ATTDEF": 2,
+            "DIMENSION": 9,
+            "HATCH": 1,
+            "INSERT": 2,
+            "LIGHT": 1,
+            "LINE": 7,
+            "LWPOLYLINE": 3,
+            "MLINE": 1,
+            "MTEXT": 1,
+            "MULTILEADER": 1,
+            "POLYLINE": 2,
+            "RAY": 1,
+            "REGION": 2,
+            "SOLID": 1,
+            "SPLINE": 2,
+            "TEXT": 2,
+            "TOLERANCE": 1,
+            "WIPEOUT": 2,
+            "XLINE": 1
+          }
+        },
+        "source_dwg": {
+          "bytes": 582572,
+          "git_blob": "81d301de34b1d155edbfc8806c15eca4ac53c354",
+          "sha256": "34574244d7556d1ef7b437443d9b3d1ad8662e1c669c42d80cff6a8a19799be9"
+        },
+        "wrapper_exit": 0,
+        "wrapper_stats": {
+          "elapsedMs": 187.9626,
+          "inputBytes": 582572,
+          "outputBytes": 1318940,
+          "rssBytes": 273899520
+        }
+      },
+      "2013": {
+        "conversion_comparison": {
+          "checked_model": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "INSERT": 8,
+            "LINE": 1,
+            "LWPOLYLINE": 8,
+            "POINT": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "output_audit",
+            "geometry_mismatches",
+            "unchecked_geometry_by_type",
+            "paper_space_mismatches",
+            "block_definition_mismatches",
+            "metadata_mismatches",
+            "unchecked_material",
+            "space_difference:block:*D10",
+            "space_difference:block:*D11",
+            "space_difference:block:*D12",
+            "space_difference:block:*D13",
+            "space_difference:block:*D4",
+            "space_difference:block:*D5",
+            "space_difference:block:*D6",
+            "space_difference:block:*D7",
+            "space_difference:block:*D8",
+            "space_difference:block:*D9",
+            "space_difference:block:*T14",
+            "space_difference:block:CIRKLO_PUNKTOJ",
+            "space_difference:block:bloko",
+            "space_difference:paper:Layout1",
+            "space_difference:paper:Layout2"
+          ],
+          "model_mismatches": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "LWPOLYLINE": 2
+          },
+          "output_audit": {
+            "errors": 0,
+            "fixes": 3
+          },
+          "property_mismatches": [
+            "5:ARC:start_angle",
+            "6:LWPOLYLINE:points",
+            "9:ELLIPSE:extrusion",
+            "64:LWPOLYLINE:points"
+          ],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 260,
+          "unchecked_model": {
+            "3DFACE": 2,
+            "3DSOLID": 1,
+            "ACAD_TABLE": 1,
+            "ARC": 1,
+            "ARC_DIMENSION": 1,
+            "ATTDEF": 2,
+            "DIMENSION": 9,
+            "HATCH": 1,
+            "INSERT": 2,
+            "LIGHT": 1,
+            "LINE": 7,
+            "LWPOLYLINE": 3,
+            "MLINE": 1,
+            "MTEXT": 1,
+            "MULTILEADER": 1,
+            "POLYLINE": 2,
+            "RAY": 1,
+            "REGION": 2,
+            "SOLID": 1,
+            "SPLINE": 2,
+            "TEXT": 2,
+            "TOLERANCE": 1,
+            "WIPEOUT": 2,
+            "XLINE": 1
+          }
+        },
+        "converted_dxf": {
+          "bytes": 718609,
+          "git_blob": "1b8e23f17135fa579ae85e2999f0cbc3d3e55f1f",
+          "sha256": "5160da795f1ebdf2a4c37cad7d998d6999809ed6619e4e0aabf92db2fc663f8e"
+        },
+        "reference_dxf": {
+          "bytes": 850618,
+          "git_blob": "e8c0f7254b02c3e036d6ceacbbbfaa60b9d06563",
+          "sha256": "951f7910d1ea8ccc2d1eae9556c2f3f05a0197e6379fbf13d40f660df95a9ce3"
+        },
+        "self_comparison": {
+          "checked_model": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "INSERT": 8,
+            "LINE": 1,
+            "LWPOLYLINE": 8,
+            "POINT": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "unchecked_geometry_by_type",
+            "paper_space_mismatches",
+            "block_definition_mismatches",
+            "unchecked_material",
+            "space_difference:block:*D10",
+            "space_difference:block:*D11",
+            "space_difference:block:*D12",
+            "space_difference:block:*D13",
+            "space_difference:block:*D4",
+            "space_difference:block:*D5",
+            "space_difference:block:*D6",
+            "space_difference:block:*D7",
+            "space_difference:block:*D8",
+            "space_difference:block:*D9",
+            "space_difference:block:*T14",
+            "space_difference:block:bloko",
+            "space_difference:paper:Layout1",
+            "space_difference:paper:Layout2"
+          ],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": [],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 272,
+          "unchecked_model": {
+            "3DFACE": 2,
+            "3DSOLID": 1,
+            "ACAD_TABLE": 1,
+            "ARC": 1,
+            "ARC_DIMENSION": 1,
+            "ATTDEF": 2,
+            "DIMENSION": 9,
+            "HATCH": 1,
+            "INSERT": 2,
+            "LIGHT": 1,
+            "LINE": 7,
+            "LWPOLYLINE": 3,
+            "MLINE": 1,
+            "MTEXT": 1,
+            "MULTILEADER": 1,
+            "POLYLINE": 2,
+            "RAY": 1,
+            "REGION": 2,
+            "SOLID": 1,
+            "SPLINE": 2,
+            "TEXT": 2,
+            "TOLERANCE": 1,
+            "WIPEOUT": 2,
+            "XLINE": 1
+          }
+        },
+        "source_dwg": {
+          "bytes": 146906,
+          "git_blob": "c59dee0d9551502508d03dcd7026a4d1e9ea520f",
+          "sha256": "ce80953e4881899cde8c42b97919feb2697259554ca54dc4005b19068a12c18f"
+        },
+        "wrapper_exit": 0,
+        "wrapper_stats": {
+          "elapsedMs": 141.0263,
+          "inputBytes": 146906,
+          "outputBytes": 718609,
+          "rssBytes": 236224512
+        }
+      },
+      "2018": {
+        "conversion_comparison": {
+          "checked_model": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "INSERT": 8,
+            "LINE": 1,
+            "LWPOLYLINE": 8,
+            "POINT": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "output_audit",
+            "geometry_mismatches",
+            "unchecked_geometry_by_type",
+            "layer_semantic_mismatches",
+            "paper_space_mismatches",
+            "block_definition_mismatches",
+            "metadata_mismatches",
+            "unchecked_material",
+            "space_inventory_changed",
+            "space_difference:block:*D10",
+            "space_difference:block:*D11",
+            "space_difference:block:*D12",
+            "space_difference:block:*D13",
+            "space_difference:block:*D3",
+            "space_difference:block:*D4",
+            "space_difference:block:*D5",
+            "space_difference:block:*D6",
+            "space_difference:block:*D7",
+            "space_difference:block:*D8",
+            "space_difference:block:*D9",
+            "space_difference:block:*T13",
+            "space_difference:block:*T14",
+            "space_difference:block:CIRKLO_PUNKTOJ",
+            "space_difference:block:bloko",
+            "space_difference:paper:Layout1",
+            "space_difference:paper:Layout2"
+          ],
+          "model_mismatches": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "LWPOLYLINE": 2
+          },
+          "output_audit": {
+            "errors": 0,
+            "fixes": 3
+          },
+          "property_mismatches": [
+            "5:ARC:start_angle",
+            "6:LWPOLYLINE:points",
+            "9:ELLIPSE:extrusion",
+            "64:LWPOLYLINE:points"
+          ],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 261,
+          "unchecked_model": {
+            "3DFACE": 2,
+            "3DSOLID": 1,
+            "ACAD_TABLE": 1,
+            "ARC": 1,
+            "ARC_DIMENSION": 1,
+            "ATTDEF": 2,
+            "DIMENSION": 9,
+            "HATCH": 1,
+            "INSERT": 2,
+            "LIGHT": 1,
+            "LINE": 7,
+            "LWPOLYLINE": 3,
+            "MLINE": 1,
+            "MTEXT": 1,
+            "MULTILEADER": 1,
+            "POLYLINE": 2,
+            "RAY": 1,
+            "REGION": 2,
+            "SOLID": 1,
+            "SPLINE": 2,
+            "TEXT": 2,
+            "TOLERANCE": 1,
+            "WIPEOUT": 2,
+            "XLINE": 1
+          }
+        },
+        "converted_dxf": {
+          "bytes": 716457,
+          "git_blob": "8f3c8b334a34a05ede914149e0db6d01fdf907fd",
+          "sha256": "9293532d008bc02512d6362a6f946f1eb5e6218048a019ab3de1052f8c44f5e9"
+        },
+        "reference_dxf": {
+          "bytes": 845818,
+          "git_blob": "589fbe42143b6d3e6796c9fc389c521f5d346ad2",
+          "sha256": "e64b0cfb6e1587f9d2bb4387d59064efa5bc667cda9ecbc00313459b304bb997"
+        },
+        "self_comparison": {
+          "checked_model": {
+            "ARC": 1,
+            "ELLIPSE": 1,
+            "INSERT": 8,
+            "LINE": 1,
+            "LWPOLYLINE": 8,
+            "POINT": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "unchecked_geometry_by_type",
+            "paper_space_mismatches",
+            "block_definition_mismatches",
+            "unchecked_material",
+            "space_difference:block:*D10",
+            "space_difference:block:*D11",
+            "space_difference:block:*D12",
+            "space_difference:block:*D13",
+            "space_difference:block:*D4",
+            "space_difference:block:*D5",
+            "space_difference:block:*D6",
+            "space_difference:block:*D7",
+            "space_difference:block:*D8",
+            "space_difference:block:*D9",
+            "space_difference:block:*T14",
+            "space_difference:block:bloko",
+            "space_difference:paper:Layout1",
+            "space_difference:paper:Layout2"
+          ],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": [],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 270,
+          "unchecked_model": {
+            "3DFACE": 2,
+            "3DSOLID": 1,
+            "ACAD_TABLE": 1,
+            "ARC": 1,
+            "ARC_DIMENSION": 1,
+            "ATTDEF": 2,
+            "DIMENSION": 9,
+            "HATCH": 1,
+            "INSERT": 2,
+            "LIGHT": 1,
+            "LINE": 7,
+            "LWPOLYLINE": 3,
+            "MLINE": 1,
+            "MTEXT": 1,
+            "MULTILEADER": 1,
+            "POLYLINE": 2,
+            "RAY": 1,
+            "REGION": 2,
+            "SOLID": 1,
+            "SPLINE": 2,
+            "TEXT": 2,
+            "TOLERANCE": 1,
+            "WIPEOUT": 2,
+            "XLINE": 1
+          }
+        },
+        "source_dwg": {
+          "bytes": 149218,
+          "git_blob": "8950658a3a8a03ab6e9d0f9ea84f525f17e01c35",
+          "sha256": "7bc7721224003062b237845842b7a976e46771c37eba6833b9ed3712e7a5a65a"
+        },
+        "wrapper_exit": 0,
+        "wrapper_stats": {
+          "elapsedMs": 139.2487,
+          "inputBytes": 149218,
+          "outputBytes": 716457,
+          "rssBytes": 233037824
+        }
+      }
+    },
+    "local_output_directory_name": "wrapper-run-cll7olyy",
+    "source_pin": "014fa3d19e0f0728400d27820d2322d057322050",
+    "wrapper": {
+      "classification": "historical non-hardened wrapper diagnostic only",
+      "node": "v26.13.1",
+      "probe_sha256": "840e0c60ae31ac69744dd56ef9ac5ffe14fa0469a3eda4601c05828e2a90057a",
+      "version": "0.9.10",
+      "wasm": {
+        "libredwg-web.wasm": {
+          "bytes": 7878939,
+          "git_blob": "df1fd2436072d93f784e39645d5017dce96894cf",
+          "sha256": "64317592ad0e319524a59192a66e782b5194fa84ba079a85dd9dbf0238d7d3f2"
+        }
+      }
+    }
+  },
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "synthetic": {
+    "baseline_source_sha256": {
+      "compare_paired.py": "e910f4e5ccebed7ab45e7850ba4a6bc6b28baf50b5695635fd8594d00589111a",
+      "release_gate.py": "2a3beb2246fc20d978fe4f1ed30b2419039af841fafed49732abc2046b3869f6"
+    },
+    "cases": {
+      "identical": {
+        "baseline": {
+          "checked_model": {
+            "LINE": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 0,
+          "gate_reasons": [],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": null,
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "limited_checks_match",
+          "unchecked_material_count": 0,
+          "unchecked_model": {}
+        },
+        "current": {
+          "checked_model": {
+            "LINE": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 0,
+          "gate_reasons": [],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": [],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "limited_checks_match",
+          "unchecked_material_count": 0,
+          "unchecked_model": {}
+        },
+        "output": {
+          "bytes": 16822,
+          "git_blob": "b3217cec1ca11030351b0349eb838187866bf387",
+          "sha256": "82522cc3e9d268ea696383d36c1409749e084e7a94137e382c678a16400551ab"
+        },
+        "reference": {
+          "bytes": 16822,
+          "git_blob": "646d2aa0500f75c15b4334066ce533687b740940",
+          "sha256": "0ffcc0fe076a0d815830fa27e1040d112b8408bf3d5dfaf3d535cff5304f271c"
+        }
+      },
+      "large_coordinate": {
+        "baseline": {
+          "checked_model": {
+            "LINE": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 0,
+          "gate_reasons": [],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": null,
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "limited_checks_match",
+          "unchecked_material_count": 0,
+          "unchecked_model": {}
+        },
+        "current": {
+          "checked_model": {
+            "LINE": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "geometry_mismatches"
+          ],
+          "model_mismatches": {
+            "LINE": 1
+          },
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": [
+            "0:LINE:end"
+          ],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 0,
+          "unchecked_model": {}
+        },
+        "output": {
+          "bytes": 16822,
+          "git_blob": "8e08d52d9ff878ba9906cd0d06e99ad7b29c5f28",
+          "sha256": "d4a72e5fb932c14b6be6f06e4ec727ff2e20fb6a3e17583c66060f9438f0c486"
+        },
+        "reference": {
+          "bytes": 16822,
+          "git_blob": "646d2aa0500f75c15b4334066ce533687b740940",
+          "sha256": "0ffcc0fe076a0d815830fa27e1040d112b8408bf3d5dfaf3d535cff5304f271c"
+        }
+      },
+      "visibility": {
+        "baseline": {
+          "checked_model": {
+            "LINE": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 0,
+          "gate_reasons": [],
+          "model_mismatches": {},
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": null,
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "limited_checks_match",
+          "unchecked_material_count": 0,
+          "unchecked_model": {}
+        },
+        "current": {
+          "checked_model": {
+            "LINE": 1
+          },
+          "comparator_exit": 0,
+          "gate_exit": 2,
+          "gate_reasons": [
+            "geometry_mismatches"
+          ],
+          "model_mismatches": {
+            "LINE": 1
+          },
+          "output_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "property_mismatches": [
+            "0:LINE:common.invisible"
+          ],
+          "reference_audit": {
+            "errors": 0,
+            "fixes": 0
+          },
+          "status": "differences_require_review",
+          "unchecked_material_count": 0,
+          "unchecked_model": {}
+        },
+        "output": {
+          "bytes": 16830,
+          "git_blob": "75be9c8791291d1cf35311edb55c26c95bdbb88a",
+          "sha256": "db2b1119929a992a3c2026fb0c3e09304906a424d9bc4e2a95bb7fe200d2b6f6"
+        },
+        "reference": {
+          "bytes": 16822,
+          "git_blob": "646d2aa0500f75c15b4334066ce533687b740940",
+          "sha256": "0ffcc0fe076a0d815830fa27e1040d112b8408bf3d5dfaf3d535cff5304f271c"
+        }
+      }
+    },
+    "empty_output_audit": {
+      "baseline": {
+        "exit": 0,
+        "reasons": [],
+        "status": "limited_checks_match"
+      },
+      "current": {
+        "exit": 2,
+        "reasons": [
+          "schema:output_audit"
+        ],
+        "status": "blocked"
+      }
+    }
+  }
+}
