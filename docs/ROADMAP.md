@@ -1,6 +1,6 @@
 # Milestones and gates
 
-Current state: foundation documentation initialisation. No engine tests, application build, release, deployment or package publication completed.
+Current state: M0 feasibility in progress. Synthetic DXF baseline and bounded Node.js WASM DWG-to-DXF probe passed; see FEASIBILITY.md for evidence. Browser execution, reverse DWG export, broad fidelity, licensing and security gates remain pending. No application build, release, deployment or package publication completed.
 
 | Milestone | Deliverable | Gate |
 | --- | --- | --- |

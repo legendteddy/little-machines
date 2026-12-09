@@ -1,6 +1,6 @@
 # Feasibility and risk register
 
-Baseline 2026-12-09. Desk research and synthetic DXF fixture baseline; no conversion engines installed or tested. Candidate selections are provisional.
+Baseline 2026-12-09. Desk research, synthetic DXF fixture baseline and successful bounded Node.js WASM conversion experiment. Candidate selections remain provisional; no browser or production-grade CAD validation yet.
 
 | Risk | Severity | Required evidence / mitigation |
 | --- | --- | --- |
@@ -42,4 +42,8 @@ Sources are starting points for pinned-version verification, not evidence that t
 
 ## Experiment evidence
 
-- [M0 CAD fixture baseline](../experiments/cad/README.md): ezdxf baseline and changed-geometry rejection passed; WASM candidate package retrieval blocked by DNS. No DWG conversion verified.
+- [M0 CAD fixture baseline](../experiments/cad/README.md): ezdxf baseline and changed-geometry rejection passed; WASM candidate package retrieval blocked by DNS. No DWG conversion verified in that local baseline.
+
+- [M0 WASM probe code and procedure](https://github.com/legendteddy/little-machines/tree/e89e90eafa4ccc0a35ee8e07b5a79573f15f5762/experiments/cad) — isolated lab branch; [successful GitHub Actions run 48227376995](https://github.com/legendteddy/little-machines/actions/runs/48227376995), job 148042367672, 2026-12-09. Node v22.23.5, Python 3.12.3, ezdxf 1.4.4. Installed @mlightcad/libredwg-web@0.9.10 with lifecycle scripts disabled; npm metadata GPL-3.0, unpacked size 9,600,644 bytes, WASM size reported by du as 7.6M; registry integrity sha512-XS4f534X39mg6mRc4UGCxElO9AvT9sPb3SCvyRWznFLkMlP3o4rbejVm2SUBKX1Zqb+vpQWvWvng43h8MAfZMw==. Full redistribution/licence review still pending.
+- Synthetic five-entity DXF read smoke check passed (entity count and unknown-entity count). Public upstream Line.dwg AC1015 fixture retrieved and blob hash checked; DWG-to-DXF returned 332,448 bytes in 99.149119 ms (single-run conversion plus output write, excludes engine initialization and independent validation). Independent ezdxf read/audit: zero errors and fixes, one LINE on layer 0, units code 1 (inches), maximum coordinate difference 0.00004473799148030366 drawing units against rounded upstream AutoCAD listing; tolerance 0.0001 drawing units for this fixture only. Source fixture not committed. Local synthetic check of the same coordinate predicate accepted matching geometry and rejected 0.01-unit alteration.
+- Decision: continue evaluating 0.9.10, not yet a production engine selection. Browser execution, larger representative fixtures, units/layer/curve fidelity, security, malformed files, cancellation and memory profiling remain pending. No exposed DWG writer was found in upstream raw binding declarations at reviewed commit 014fa3d19e0f0728400d27820d2322d057322050; reverse export remains a separate investigation. No release capability added, no deployment. Local npm remains blocked by DNS; CI experiment succeeded.
