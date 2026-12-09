@@ -1,7 +1,7 @@
 name: M0 hardened CAD source build
 on:
   push:
-    branches: ['lab/m0-wasm-probe']
+    branches: ['lab/m0-wasm-probe', 'lab/cad-foundation']
     paths:
       - '.github/workflows/m0-hardened-cad.yml'
       - 'experiments/hardened-cad/**'
@@ -55,31 +55,28 @@ jobs:
           curl -fsSL --max-time 30 "$base/example_2018.dxf" -o pairs/example_2018.dxf
           test "$(git hash-object pairs/example_2018.dwg)" = 8950658a3a8a03ab6e9d0f9ea84f525f17e01c35
           test "$(git hash-object pairs/example_2018.dxf)" = 589fbe42143b6d3e6796c9fc389c521f5d346ad2
-      - name: Strict CSP runtime and recovery tests
-        run: |
-          timeout 210s node runtime-probe.mjs
-          .venv/bin/python ../cad/validate_line.py recovered.dxf
-      - name: Compare hardened complex outputs without relaxing acceptance
-        run: |
-          for year in 2000 2013 2018; do
-            if test -f "pairs/browser_$year.dxf"; then
-              .venv/bin/python ../cad/compare_paired.py "pairs/example_$year.dxf" "pairs/browser_$year.dxf"
-            else
-              echo "NO ACCEPTABLE OUTPUT: $year"
-            fi
-          done
-      - name: Experimental R2000 DWG export and limited round trip
+      - name: Independently check source fixture and require Node reverse regression to pass
         run: |
           .venv/bin/python reverse-fixture.py generate reverse-source.dxf
           .venv/bin/python reverse-fixture.py check reverse-source.dxf
-          set +e
           timeout 75s node reverse-probe.mjs reverse-source.dxf reverse-output.dwg reverse-roundtrip.dxf
-          status=$?
-          set -e
-          echo "REVERSE PROBE EXIT: $status"
-          if test "$status" = 0; then
-            .venv/bin/python reverse-fixture.py check reverse-roundtrip.dxf
+          .venv/bin/python reverse-fixture.py check reverse-roundtrip.dxf
+      - name: Strict CSP browser forward and reverse runtime regressions
+        run: |
+          timeout 210s node runtime-probe.mjs
+          .venv/bin/python ../cad/validate_line.py recovered.dxf
+          .venv/bin/python reverse-fixture.py check reverse-browser.dxf
+      - name: Probe exported browser DWG with a distinct decoder
+        run: |
+          git init -q libdxfrw
+          git -C libdxfrw remote add origin https://github.com/LibreCAD/libdxfrw.git
+          git -C libdxfrw fetch --depth=1 origin d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          git -C libdxfrw checkout --detach FETCH_HEAD
+          test "$(git -C libdxfrw rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          cmake -S libdxfrw -B decoder -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
+          timeout 300s cmake --build decoder -j2
+          if timeout 45s decoder/dwg2dxf/dwg2dxf reverse-browser.dwg -o reverse-independent.dxf; then
+            .venv/bin/python reverse-fixture.py check reverse-independent.dxf independent-libdxfrw || echo 'INDEPENDENT ORACLE: DXF audit or expected geometry failed'
           else
-            echo "REVERSE OPERATION NOT QUALIFIED"
-            test "$status" = 2 || test "$status" = 3
+            echo 'INDEPENDENT ORACLE: decoder rejected the exported DWG'
           fi

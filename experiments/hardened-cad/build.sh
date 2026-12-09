@@ -28,12 +28,12 @@ cd "$src/build-wasm"
 emconfigure ../configure CFLAGS="-O2 -sUSE_ZLIB=1 -DNDEBUG" CC=emcc --enable-release --disable-docs --disable-python --disable-bindings --disable-shared --disable-json
 emmake make -j2 -C src
 mkdir -p "$here/build"
-# Keep upstream memory/stack configuration initially; no C++ Embind layer.
+# Bound the disposable worker heap; browser/process overhead is separate.
 emcc "$here/convert.c" src/.libs/libredwg.a -O2 -sUSE_ZLIB=1 \
   -I"$src/include" -I"$src/src" -I"$src/build-wasm/src" \
   --no-entry -sMODULARIZE=1 -sEXPORT_ES6=1 -sDYNAMIC_EXECUTION=0 \
-  -sINITIAL_MEMORY=1GB -sMAXIMUM_MEMORY=4GB -sALLOW_MEMORY_GROWTH=1 \
-  -sSTACK_SIZE=5MB -sEXPORTED_RUNTIME_METHODS=FS \
+  -sINITIAL_MEMORY=64MB -sMAXIMUM_MEMORY=256MB -sALLOW_MEMORY_GROWTH=1 \
+  -sSTACK_SIZE=5MB -sEXPORTED_RUNTIME_METHODS=FS,HEAPU8 \
   -sEXPORTED_FUNCTIONS=_lm_dwg_to_dxf,_lm_dxf_to_dwg -sFORCE_FILESYSTEM=1 \
   -o "$here/build/engine.mjs"
 sha256sum "$here/build/engine.mjs" "$here/build/engine.wasm"
