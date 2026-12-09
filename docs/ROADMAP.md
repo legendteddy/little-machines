@@ -1,6 +1,6 @@
 # Milestones and gates
 
-Current state: M0 feasibility in progress. Synthetic DXF baseline and bounded Node.js and Chromium WASM DWG-to-DXF probes passed; see FEASIBILITY.md for evidence. Three multi-entity Node conversion probes produced readable DXFs but all require fidelity review (spline differences and audit fixes). Strict worker CSP compatibility, reverse DWG export, broad fidelity, licensing and security gates remain pending. No application build, release, deployment or package publication completed.
+Current state: M0 feasibility in progress. Synthetic DXF baseline and bounded Node.js and Chromium WASM DWG-to-DXF probes passed; see FEASIBILITY.md for evidence. Three multi-entity Node conversion probes produced readable DXFs but all require fidelity review. Follow-up diagnosis identified fit-point spline reconstruction differences and unsafe blanket repair; experimental fail-closed gate passed all six expected rejection checks. Source-path comparison is not independent DWG verification. Strict worker CSP compatibility, reverse DWG export, broad fidelity, licensing and security gates remain pending. No application build, release, deployment or package publication completed.
 
 | Milestone | Deliverable | Gate |
 | --- | --- | --- |
