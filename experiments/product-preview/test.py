@@ -65,7 +65,7 @@ def check_retry_policy():
         raise AssertionError("Security failure was accepted")
     print("LIVE RETRY POLICY SELF-TEST PASSED",flush=True)
 
-def main(root, screenshots=None, axe_path=None, live_url=None):
+def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
     check_retry_policy()
     requests=[]
     errors=[]
@@ -155,6 +155,16 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
     server=None if live_url else ThreadingHTTPServer(("127.0.0.1",0),Handler)
     if server:Thread(target=server.serve_forever,daemon=True).start()
     try:
+        if matrix is not None:
+            import subprocess
+            photo, evidence, browsers = matrix
+            origin=live_url or f"http://127.0.0.1:{server.server_port}"
+            failures=[]
+            for name in browsers:
+                run=subprocess.run([sys.executable,str(HERE/"raster-matrix.py"),origin,name,str(photo),str(evidence)],timeout=150)
+                if run.returncode:failures.append(name)
+            assert not failures,failures
+            return
         with sync_playwright() as p,TemporaryDirectory() as temp:
             browser=p.chromium.launch()
             ctx=browser.new_context(accept_downloads=True,service_workers="block",viewport={"width":1280,"height":900})
@@ -180,6 +190,12 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             timings={}
             def capture(name,reset=True):
                 if screenshots is None:return
+                view=page.viewport_size
+                expected={"desktop":1280,"tablet":768,"mobile":390}
+                for key,width in expected.items():
+                    if key in name:
+                        assert view["width"]==width,(name,view)
+                assert page.evaluate("innerWidth")==view["width"],(name,view)
                 if reset:page.evaluate("window.scrollTo(0,0)")
                 screenshots.mkdir(parents=True,exist_ok=True)
                 page.screenshot(path=str(screenshots/(name+".png")),full_page=reset,animations="disabled")
@@ -460,6 +476,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             assert wb[:4]==b"RIFF" and wb[8:12]==b"WEBP"
             px=page.locator("#raster-output").evaluate(read_img)
             assert px[:2]==[16,8] and px[5]==0,px
+            page.set_viewport_size({"width":1280,"height":900})
             capture("raster-desktop")
             audit_accessibility("raster-desktop")
             for name,w,h in [("tablet",768,1024),("mobile",390,844)]:
@@ -534,4 +551,10 @@ if __name__=="__main__":
     p.add_argument("--screenshots",type=Path)
     p.add_argument("--axe",type=Path)
     p.add_argument("--live-url")
-    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None)
+    p.add_argument("--matrix",nargs="+",choices=["chromium","chrome","edge","firefox","webkit"])
+    p.add_argument("--photo",type=Path)
+    p.add_argument("--evidence",type=Path)
+    a=p.parse_args()
+    if a.matrix and (a.photo is None or a.evidence is None):p.error("--matrix requires --photo and --evidence")
+    main(a.site.resolve(),a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None,
+         (a.photo,a.evidence,a.matrix) if a.matrix else None)

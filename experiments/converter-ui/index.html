@@ -101,14 +101,14 @@
           </div>
           <section id="raster-options" aria-label="Image settings" hidden>
             <p id="raster-notice" class="note">Images are re-encoded; source metadata and profiles are not retained. PNG profiles are skipped during decoding; colours may shift. JPEG and WebP quality settings can lose detail.</p>
-            <div class="raster-previews">
+            <div id="raster-comparison" class="raster-previews">
               <figure><figcaption id="raster-source-caption">Source</figcaption><img id="raster-source" alt="Source image preview"><p id="raster-preview-error" class="note" hidden>Source preview unavailable.</p></figure>
               <figure id="raster-output-card" hidden><figcaption id="raster-output-caption">Output</figcaption><img id="raster-output" alt="Converted image preview"></figure>
             </div>
             <details id="raster-settings">
-              <summary>Image settings</summary>
+              <summary>Quality and resize</summary>
               <fieldset id="raster-fields"><legend class="visually-hidden">Image export settings</legend>
-                <label id="quality-field">Quality (1–100) <input id="raster-quality" type="number" min="1" max="100" value="85"></label>
+                <label id="quality-field">Quality (1–100) <input id="raster-quality" type="number" min="1" max="100" value="85" aria-describedby="raster-quality-help"><span id="raster-quality-help" class="note">Higher usually retains more detail but takes more space.</span></label>
                 <label class="check-label"><input id="raster-resize" type="checkbox"> Resize output</label>
                 <div id="raster-size" hidden>
                   <label>Width (px) <input id="raster-width" type="number" min="1" max="4096"></label>

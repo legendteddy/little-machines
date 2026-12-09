@@ -14,8 +14,8 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,32px);line-height:1.16;letter-sp
 .modes{display:inline-flex;gap:3px;background:#e3e9ef;border:1px solid #cbd5df;border-radius:var(--radius);padding:3px;margin-bottom:12px}
 button,select,input,a.primary{font:inherit}
 button,a.primary,#source-label{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);padding:7px 12px;border:1px solid var(--control-line);background:var(--surface);color:var(--ink);border-radius:6px;text-decoration:none;font-weight:650;font-size:13px}
-button:enabled,a[href],#source-label{cursor:pointer}button:disabled{opacity:.56;cursor:not-allowed}
-button:enabled:hover{background:#eaf0f7}button.primary,a.primary,#source-label{background:var(--accent);border-color:var(--accent);color:white}button.primary:enabled:hover,a.primary:hover,#source-label:hover{background:var(--accent-hover)}
+button:enabled,a[href],#source-label{cursor:pointer}button:disabled{color:#455366;background:#e9eef3;border-color:#8795a4;cursor:not-allowed}
+button:enabled:hover{background:#eaf0f7}button.primary,a.primary,#source-label{background:var(--accent);border-color:var(--accent);color:white}button.primary:disabled{color:#455366;background:#e9eef3;border-color:#8795a4}button.primary:enabled:hover,a.primary:hover,#source-label:hover{background:var(--accent-hover)}
 .modes button{border-color:transparent;background:transparent;color:var(--muted);min-height:34px}
 .modes button[aria-pressed=true]{background:var(--surface);color:var(--ink);border-color:#b8c6d4}
 a{color:#1456a9;text-underline-offset:3px}
@@ -30,7 +30,7 @@ a{color:#1456a9;text-underline-offset:3px}
 .picker{position:relative;display:inline-flex;align-items:center;max-width:100%}
 input[type=file]{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
 input[type=file]:focus-visible+#source-label{outline:3px solid #2269cf;outline-offset:3px}
-input[type=file]:disabled+#source-label{opacity:.55;cursor:not-allowed}
+input[type=file]:disabled+#source-label{color:#455366;background:#e9eef3;border-color:#8795a4;cursor:not-allowed}
 .check-label{display:flex;gap:8px;align-items:center;min-height:36px;font-size:13px;font-weight:600;cursor:pointer}
 input[type=checkbox]{flex:none;inline-size:1.05rem;block-size:1.05rem;accent-color:var(--accent);margin:0}
 .routing{background:#f4f6f8;border:1px solid #dbe3eb;padding:10px 12px;margin:12px 0;border-radius:6px}
@@ -126,3 +126,15 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-
 #raster-size{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 #raster-fields input[type=number]{width:5.5rem;min-height:36px;font:inherit}
 #jpeg-background-field{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px}
+
+/* Side-by-side inspection on phones too, without increasing the empty preview height. */
+.raster-previews[data-compare=true]{grid-template-columns:repeat(2,minmax(0,1fr))}
+.raster-previews[data-compare=false]{grid-template-columns:minmax(0,1fr)}
+.raster-previews[data-compare=true] figure{display:grid;grid-template-rows:subgrid;grid-row:span 2}
+#raster-settings summary{min-height:40px;align-content:center}
+#raster-quality-help{display:block;margin-top:3px}
+@media(max-width:480px){
+  .raster-previews{gap:6px}
+  .raster-previews img{height:clamp(108px,21vh,170px)}
+  .modes button,#raster-fields input[type=number],#raster-settings summary,#jpeg-background{min-height:44px}
+}

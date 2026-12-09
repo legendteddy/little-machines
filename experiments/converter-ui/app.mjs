@@ -152,13 +152,18 @@ function showRaster(job){
   const sourceImage=element('raster-source'), outputImage=element('raster-output');
   element('raster-options').hidden=!info;
   element('raster-output-card').hidden=!result;
+  element('raster-comparison').dataset.compare=String(Boolean(result));
   element('jpeg-background-field').hidden=!(info&&job.target==='image-jpeg');
   setPreview(sourceImage,info?job.sourceUrl:null);
   setPreview(outputImage,result?.outputUrl);
   if(!info)return;
   const s=job.settings;
   element('raster-source-caption').textContent='Source · '+info.width+' × '+info.height+' px · '+sizeLabel(job.file.size);
-  if(result)element('raster-output-caption').textContent='Output · '+result.width+' × '+result.height+' px · '+sizeLabel(result.outputBlob.size);
+  if(result){
+    const difference=Math.round((result.outputBlob.size-job.file.size)*100/job.file.size);
+    element('raster-output-caption').textContent='Output · '+result.width+' × '+result.height+' px · '+sizeLabel(result.outputBlob.size)+
+      (difference===0?' · Similar size':' · '+Math.abs(difference)+'% '+(difference>0?'larger':'smaller'));
+  }
   element('raster-settings').hidden=!job.target;
   element('raster-fields').disabled=['running','queued'].includes(job.state);
   element('jpeg-background').disabled=element('raster-fields').disabled;
@@ -184,9 +189,9 @@ function rasterSetting(e){
   s.width=element('raster-width').valueAsNumber;
   s.height=element('raster-height').valueAsNumber;
   if(s.resize&&s.lock){
-    if(field==='raster-height'){s.width=Math.round(s.height*base.width/base.height);element('raster-width').value=Number.isFinite(s.width)?s.width:'';}
+    if(field==='raster-height'){s.width=Math.max(1,Math.round(s.height*base.width/base.height));element('raster-width').value=Number.isFinite(s.width)?s.width:'';}
     else if(['raster-width','raster-lock','raster-resize'].includes(field)){
-      s.height=Math.round(s.width*base.height/base.width);element('raster-height').value=Number.isFinite(s.height)?s.height:'';
+      s.height=Math.max(1,Math.round(s.width*base.height/base.width));element('raster-height').value=Number.isFinite(s.height)?s.height:'';
     }
   }
   clearResult(job);

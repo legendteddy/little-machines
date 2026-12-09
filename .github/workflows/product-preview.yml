@@ -11,7 +11,7 @@ concurrency:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       CARGO_BUILD_JOBS: '2'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -24,8 +24,8 @@ jobs:
           set -euo pipefail
           node --version
           python3 -m venv /tmp/product-venv
-          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
-          /tmp/product-venv/bin/playwright install chromium
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1
+          /tmp/product-venv/bin/playwright install --with-deps chromium firefox webkit chrome msedge
           npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
           for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
           node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
@@ -52,6 +52,23 @@ jobs:
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'No site deployment or engine artifact upload.'
+      - name: Browser matrix, independent image and resource evidence
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          # NASA portrait, public domain, sourced from the versioned scikit-image fixture.
+          curl -fsSL --max-time 30 https://raw.githubusercontent.com/scikit-image/scikit-image/v0.25.2/skimage/data/astronaut.png -o /tmp/portrait.png
+          echo '88431cd9653ccd539741b555fb0a46b61558b301d4110412b5bc28b5e3ea6cb5  /tmp/portrait.png' | sha256sum -c -
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
+            --matrix chromium chrome edge firefox webkit --photo /tmp/portrait.png --evidence /tmp/product-matrix
+      - name: Upload browser matrix measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: browser-qualification-${{ github.run_id }}
+          path: /tmp/product-matrix/*.json
+          retention-days: 14
+          if-no-files-found: warn
       - name: Upload synthetic browser screenshots only
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
