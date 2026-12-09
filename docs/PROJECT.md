@@ -1,0 +1,49 @@
+# Project charter
+
+Baseline: 2026-12-09. Status: owner-approved product direction, pre-implementation.
+
+Little Machines is a curated collection of specialised, niche, custom-built applications. Broad conversion coverage belongs to the converter; the ecosystem itself prioritises depth and real professional value. The first application is the universal file converter, beginning with CAD. Existing nesting software is a candidate for later integration, not a migration target today. CAD auditing, document extraction/OCR, spreadsheet auditing, financial reporting and other professional tools remain candidates.
+
+## Non-negotiable product rules
+
+- Browser-first public website with on-device processing, no required file uploads, accounts, tracking, ads, artificial quotas, subscriptions or dedicated processing server. Free access; optional donations, sponsorship and commercial support subject to hosting terms. No video conversion. Do not add costs without approval.
+- Online website only: no offline/PWA or persistent workspace requirement. Ordinary browser caching is fine; no silent persistent document storage.
+- Distinctive, functional, accessible design; no AI-slop naming, marketing, decorative template UI, fake metrics, placeholder controls or shallow features. Brand is provisional.
+- Original files are immutable by default. Significant information loss is explained before conversion; invalid outputs are blocked. Never promise universal reversibility.
+- Human and agent interfaces expose the same verified operations where runtime permits. Agent skills are instructions, not execution services. No public remote MCP under current static-only scope.
+- Open source with actual dependency/asset/model licensing reviewed; preserve repository GPL-3.0 licence. Do not claim unrelated future apps must use this licence.
+
+## Approved planning decisions
+
+1. Universal converter within a curated multi-app ecosystem.
+2. Maximise coverage, quality and functionality progressively, with quality gates.
+3. Smart Mode by default: detect actual format, choose compatible settings, warn, validate, recover safely.
+4. Adaptive hybrid: Quick Convert for ordinary use; task-specific professional workspace.
+5. Intelligent queue: single/mixed files, folders, per-file targets, bounded concurrency, cancellation, retry, ZIP output.
+6. Hybrid architecture: mature compatible open-source engines and custom adapters where needed.
+7. Risk-based validation: verified, warning, failed, unverified; distinguish lossy/reconstructive/extractive/experimental operations.
+8. Strategic coverage: demand, feasibility, reliability, professional value. No unsupported claims.
+9. Online-only website; no PWA or persistent workspace.
+10. Website, Agent Skills, local MCP, CLI, SDK, reviewed plugin system; machine-readable discovery. Evaluate WebMCP separately.
+11. Free public/open-source model, optional donations, sponsorship and paid support, no ads or user-data monetisation.
+12. Adaptive security: least privilege, parser isolation, network restrictions, resource budgets, reviewed dependencies.
+13. Continuous QA: independent validators, golden fixtures, round trips where meaningful, differential tests, fuzzing, benchmarks, browser/runtime coverage and release gates.
+14. Adaptive processing: deterministic routing first, bounded fallback, no silent quality reduction, explainable recovery and benchmark-based improvements.
+15. Autonomous bounded development with owner approval for consequential changes and independent review.
+16. Modular on-device AI, starting with OCR when justified; no mandatory cloud AI, large models loaded on demand.
+17. Multi-step workflows, templates, conditional logic and agent execution after operations mature; import/export workflow definitions.
+18. Adaptive CPU/GPU scheduling and graceful fallbacks; genuine resource/safety limits only.
+19. Responsive, accessible, internationalisation-ready interface; English first, WCAG 2.2 AA target, useful SEO pages only for verified capabilities.
+20. Bounded lifecycle management: dependency/security checks, regression testing, evidence-led updates, rollback. No indefinite scheduled work without approval.
+
+## Application admission test
+
+Real problem and identifiable users; meaningful advantage; domain-informed UX; local feasibility; licence/security review; demonstrable quality; maintainability; interoperable interfaces. Do not build a new app solely because technology exists.
+
+## First converter scope
+
+Prioritise DWG → DXF, DXF inspection, DXF → SVG, SVG → DXF. Investigate DXF → DWG separately; ship only when verified. Initial proof is not a full CAD editor. Later formats include raster images, structured data, spreadsheets, documents/PDF, archives, 3D/engineering, audio, GIS, fonts and other justified categories. Each direction and feature has separate evidence and runtime support. Reverse conversion cannot reconstruct lost information.
+
+## Release policy
+
+Experimental features must be labelled and excluded from production capability discovery unless explicitly marked experimental. Reports describe checks actually run, not absolute correctness. CNC outputs require manufacturing-context review before cutting; no production guarantee. See ROADMAP.md for gates.

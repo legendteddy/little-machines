@@ -1,0 +1,39 @@
+# Architecture
+
+## Boundaries
+
+Separate application UI from processing operations. Keep the public site static. Use browser File/Blob/ArrayBuffer inputs and user-initiated downloads. A local Node runtime can adapt filesystem operations; it is not a persistent hosted service. Reuse algorithms, data structures, schemas and tests across runtimes where feasible, not necessarily identical engine binaries.
+
+Candidate stack (not locked): TypeScript, Vite, React subject to UX prototype, pnpm workspaces when multiple packages justify them, WASM for native engines, Web Workers for responsiveness, optional WebGPU, Vitest, Playwright, Node and official MCP SDK. Evaluate minimal alternatives first.
+
+Start with one working vertical slice. Possible eventual layout: apps/web, apps/converter, packages/contracts, packages/engines, packages/runtime-browser, packages/runtime-node, packages/mcp, packages/cli, skills, tests, docs. Do not create empty packages. Existing nesting repo remains independent until an approved integration.
+
+## Agent-native contract
+
+Each verified operation defines stable ID, schema/version, accepted formats/versions, runtime support, input/output schema, limitations, loss classification, validation checks, resource limits, cancellation behavior, errors and permission needs. Capability discovery is generated from actual tested registrations as soon as code exists; current capabilities.json deliberately lists no callable tools.
+
+Execution preference:
+1. Installed local MCP (stdio) for structured operations with explicit authorised input/output paths.
+2. CLI/SDK where the client supports them.
+3. Website interaction where the agent can access browser and authorised files.
+4. Optional WebMCP for supported browser agents, after feature detection and testing.
+
+A skill (SKILL.md) explains discovery, runtime choice, prerequisites and safe validation. It cannot grant file access, execute remote services, or install code by itself. Publish skill packages only alongside usable operations. Provide public agent docs, capabilities manifest, schemas and optional llms.txt, linked with correct deployment base paths. Use versioned schemas; do not expose dormant tools. No public HTTP MCP endpoint on static hosting. WebMCP is an emerging optional browser interface, not a substitute for portable local MCP.
+
+Browser agents must use user-authorised file handles or explicit uploads into the local browser UI; no bypass of browser security or silent access to local disks. A remote agent's cloud browser is not the same privacy boundary as a user's personal browser. Explain that distinction; never silently transmit files to a cloud agent or network service.
+
+Local MCP must default to least privilege: allowlisted roots, canonical path/symlink checks, file size and time limits, no implicit network, no shell execution from untrusted input, explicit output destinations, collision-safe naming, structured errors. Write outputs atomically, never overwrite source. Test with MCP client and actual schemas. Skills and plugins cannot override policy.
+
+## Security and processing
+
+Workers isolate responsiveness, not full security. Use hardened parser/WASM boundaries, restrictive CSP, sanitised inert previews (SVG/HTML/office content), no macros/scripts/external references, bounded CPU/memory/time/recursion/expansion, worker termination and no file-content egress. Test malformed fixtures and decompression bombs. Do not load arbitrary third-party code from users. Pin engines and models; self-host assets or document necessary asset-only requests. Prefer same-origin assets and network-denied processing contexts where possible. Avoid hidden analytics. Publish corresponding source, build scripts and notices for distributed GPL-covered binaries.
+
+Smart routing starts deterministic. Registry declares input/output pairs and runtime-specific capabilities; select paths based on fidelity, not shortest path alone. Warn before significant loss, do not silently fall back to worse quality, cap attempts. Verify output with independent parser or invariant tests; classify unverified outcomes honestly. Keep input bytes and output separate. Queue supports cancellation and bounded concurrency; progress must be based on measured work or marked indeterminate.
+
+## Hosting
+
+GitHub for source and CI. Evaluate GitHub Pages and Cloudflare Pages static hosting. GitHub Pages has usage/commercial restrictions; Cloudflare offers custom headers but limits individual assets to 25 MiB. Check current terms, size/bandwidth, base paths, CSP and cross-origin isolation before selecting. No serverless conversion functions under present scope. WASM threads/SIMD/WebGPU optional, feature-detected; CPU fallback where feasible.
+
+## Design
+
+Task-specific UI, understated identity, consistent type/spacing/colour, functional controls, real previews, keyboard and screen-reader support, responsive layouts and localisation-ready text. Brand configuration separate from logic. No artificial dashboards, fake progress or generic AI graphics. Shared design primitives only after genuine reuse.

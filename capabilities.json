@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "project": "Little Machines",
+  "status": "planning",
+  "released": false,
+  "processing": "client-side-only for website; local runtime planned",
+  "applications": [],
+  "tools": [],
+  "plannedApplications": [
+    {
+      "id": "converter",
+      "status": "planned",
+      "initialResearch": [
+        "DWG to DXF",
+        "DXF inspection",
+        "DXF to SVG",
+        "SVG to DXF",
+        "DXF to DWG (experimental feasibility)"
+      ]
+    }
+  ],
+  "agentInterfaces": {
+    "website": "planned",
+    "skills": "planned",
+    "localMcp": "planned",
+    "cli": "planned",
+    "sdk": "planned",
+    "webMcp": "research",
+    "remoteMcp": "out-of-scope"
+  },
+  "note": "No callable or verified application capabilities have been released."
+}
