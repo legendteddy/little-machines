@@ -25,7 +25,47 @@ LIVE_HEADERS={
     "Cache-Control":"no-cache",
 }
 
+def require_exact_sweep(scan,pause=time.sleep):
+    """Retry byte mismatches only; a whole sweep must pass, without accumulated successes."""
+    for attempt in range(1,4):
+        mismatches=scan()
+        if not mismatches:
+            print("LIVE ASSET SWEEP PASSED "+str(attempt),flush=True)
+            return
+        if attempt==3:
+            raise AssertionError(("Persistent live asset mismatch",mismatches))
+        print("LIVE ASSET SWEEP RETRY "+str(attempt),flush=True)
+        pause(8*attempt)
+
+def check_retry_policy():
+    # Exercise transient mismatch recovery, persistent failure, and immediate security failure.
+    results=iter([["/converter/"],["/licenses/"],[]])
+    pauses=[]
+    require_exact_sweep(lambda:next(results),pauses.append)
+    assert pauses==[8,16]
+    attempts=[]
+    def persistent():
+        attempts.append(True)
+        return ["/converter/"]
+    try:
+        require_exact_sweep(persistent,lambda _:None)
+    except AssertionError as error:
+        assert error.args[0][0]=="Persistent live asset mismatch"
+    else:
+        raise AssertionError("Persistent mismatch was accepted")
+    assert len(attempts)==3
+    def security_failure():
+        raise AssertionError("Policy mismatch")
+    try:
+        require_exact_sweep(security_failure,lambda _: (_ for _ in ()).throw(AssertionError("Unexpected retry")))
+    except AssertionError as error:
+        assert str(error)=="Policy mismatch"
+    else:
+        raise AssertionError("Security failure was accepted")
+    print("LIVE RETRY POLICY SELF-TEST PASSED",flush=True)
+
 def main(root, screenshots=None, axe_path=None, live_url=None):
+    check_retry_policy()
     requests=[]
     errors=[]
     tamper_asset=False
@@ -44,28 +84,46 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
     for path,headers in rules.items():
         assert headers=={"Content-Security-Policy":CSP.replace("connect-src 'none'","connect-src 'self'") if path=="/cad-reuse/asset-loader.worker.mjs" else CSP,"X-Content-Type-Options":"nosniff"},path
     if live_url:
-        # Verify exact served bytes and response policies against the locally tested candidate.
+        # Check the public canonical paths, never a cache-busting alternate URL.
+        # A deployment can propagate asynchronously; require an entire exact sweep.
         assert live_url=="https://little-machines-651.pages.dev",live_url
-        for path,headers in rules.items():
-            canonical=path[:-10] if path.endswith("/index.html") else (path[:-5] if path=="/404.html" else path)
-            rel=path.lstrip("/")
-            if path.endswith("/"):rel+="index.html"
-            target=root/rel
-            if path.endswith("/index.html") or path=="/404.html":continue # canonical routes checked separately
-            req=Request(live_url+canonical,headers=LIVE_HEADERS)
-            try:
-                response=urlopen(req,timeout=30)
-            except HTTPError as e:
-                raise AssertionError((path,e.code,e.headers.get("CF-Ray"))) from e
-            with response as res:
-                assert res.status==200 and res.geturl()==live_url+canonical,(path,res.status,res.geturl())
-                for key,value in headers.items():assert res.headers.get(key)==value,(path,key,res.headers.get(key))
-                if target.suffix in (".wasm",".mjs",".js",".css",".html"):
-                    allowed={".wasm":("application/wasm",),".mjs":("text/javascript","application/javascript"),".js":("text/javascript","application/javascript"),".css":("text/css",),".html":("text/html",)}[target.suffix]
-                    assert res.headers.get_content_type() in allowed,(path,res.headers.get_content_type())
-                data=res.read(target.stat().st_size+1)
-                assert hashlib.sha256(data).digest()==hashlib.sha256(target.read_bytes()).digest(),path
-                print("LIVE ASSET "+path+" "+str(len(data))+" "+hashlib.sha256(data).hexdigest(),flush=True)
+        def scan():
+            mismatches=[]
+            deadline=time.monotonic()+120
+            for path,headers in rules.items():
+                if path.endswith("/index.html") or path=="/404.html":continue
+                rel=path.lstrip("/")
+                if path.endswith("/"):rel+="index.html"
+                target=root/rel
+                expected=target.read_bytes()
+                expected_hash=hashlib.sha256(expected).hexdigest()
+                remaining=deadline-time.monotonic()
+                assert remaining>0,"Live asset scan exceeded its deadline"
+                req=Request(live_url+path,headers=LIVE_HEADERS)
+                try:
+                    response=urlopen(req,timeout=min(30,remaining))
+                except HTTPError as e:
+                    raise AssertionError((path,e.code,e.headers.get("CF-Ray"))) from e
+                with response as res:
+                    # Security policies, origin and MIME types always fail immediately.
+                    assert res.status==200 and res.geturl()==live_url+path,(path,res.status,res.geturl())
+                    for key,value in headers.items():
+                        assert res.headers.get(key)==value,(path,key,res.headers.get(key))
+                    if target.suffix in (".wasm",".mjs",".js",".css",".html"):
+                        allowed={".wasm":("application/wasm",),".mjs":("text/javascript","application/javascript"),".js":("text/javascript","application/javascript"),".css":("text/css",),".html":("text/html",)}[target.suffix]
+                        assert res.headers.get_content_type() in allowed,(path,res.headers.get_content_type())
+                    data=res.read(len(expected)+1)
+                    actual_hash=hashlib.sha256(data).hexdigest()
+                    if data!=expected:
+                        diagnostic={"path":path,"expected_bytes":len(expected),"observed_bytes_capped":len(data),
+                            "expected_sha256":expected_hash,"observed_sha256_capped":actual_hash,
+                            "headers":{key:res.headers.get(key) for key in ("ETag","CF-Cache-Status","Age","CF-Ray","Last-Modified","Content-Length","Content-Encoding")}}
+                        mismatches.append(path)
+                        print("LIVE ASSET MISMATCH "+json.dumps(diagnostic,sort_keys=True),flush=True)
+                    else:
+                        print("LIVE ASSET "+path+" "+str(len(data))+" "+actual_hash,flush=True)
+            return mismatches
+        require_exact_sweep(scan)
         # Prevent an SPA fallback from delivering HTML in place of missing executable assets.
         try:
             missing=Request(live_url+"/cad-reuse/dist/missing-lm-test.wasm",headers=LIVE_HEADERS)
