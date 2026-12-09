@@ -68,3 +68,18 @@ jobs:
               echo "NO ACCEPTABLE OUTPUT: $year"
             fi
           done
+      - name: Experimental R2000 DWG export and limited round trip
+        run: |
+          .venv/bin/python reverse-fixture.py generate reverse-source.dxf
+          .venv/bin/python reverse-fixture.py check reverse-source.dxf
+          set +e
+          timeout 75s node reverse-probe.mjs reverse-source.dxf reverse-output.dwg reverse-roundtrip.dxf
+          status=$?
+          set -e
+          echo "REVERSE PROBE EXIT: $status"
+          if test "$status" = 0; then
+            .venv/bin/python reverse-fixture.py check reverse-roundtrip.dxf
+          else
+            echo "REVERSE OPERATION NOT QUALIFIED"
+            test "$status" = 2 || test "$status" = 3
+          fi

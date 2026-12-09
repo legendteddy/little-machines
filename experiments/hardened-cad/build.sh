@@ -34,7 +34,7 @@ emcc "$here/convert.c" src/.libs/libredwg.a -O2 -sUSE_ZLIB=1 \
   --no-entry -sMODULARIZE=1 -sEXPORT_ES6=1 -sDYNAMIC_EXECUTION=0 \
   -sINITIAL_MEMORY=1GB -sMAXIMUM_MEMORY=4GB -sALLOW_MEMORY_GROWTH=1 \
   -sSTACK_SIZE=5MB -sEXPORTED_RUNTIME_METHODS=FS \
-  -sEXPORTED_FUNCTIONS=_lm_dwg_to_dxf -sFORCE_FILESYSTEM=1 \
+  -sEXPORTED_FUNCTIONS=_lm_dwg_to_dxf,_lm_dxf_to_dwg -sFORCE_FILESYSTEM=1 \
   -o "$here/build/engine.mjs"
 sha256sum "$here/build/engine.mjs" "$here/build/engine.wasm"
 wc -c "$here/build/engine.mjs" "$here/build/engine.wasm"

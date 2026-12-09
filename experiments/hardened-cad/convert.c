@@ -35,3 +35,27 @@ int lm_dwg_to_dxf(void) {
     if (error != 0) unlink("/output.dxf");
     return error;
 }
+
+/* Separate experimental reverse operation: R2000 only. */
+EMSCRIPTEN_KEEPALIVE
+int lm_dxf_to_dwg(void) {
+    Dwg_Data dwg = {0};
+    if (access("/output.dwg", F_OK) == 0) return DWG_ERR_IOERROR;
+    dwg.header.version = R_2000;
+    int error = dxf_read_file("/input.dxf", &dwg);
+    if (error != 0) {
+        dwg_free(&dwg);
+        return error;
+    }
+    /* Do not silently downgrade a source revision. */
+    if (dwg.header.version != R_2000) {
+        dwg_free(&dwg);
+        return DWG_ERR_NOTYETSUPPORTED;
+    }
+    if (dwg.header.from_version == R_INVALID)
+        dwg.header.from_version = R_2000;
+    error = dwg_write_file("/output.dwg", &dwg);
+    dwg_free(&dwg);
+    if (error != 0) unlink("/output.dwg");
+    return error;
+}
