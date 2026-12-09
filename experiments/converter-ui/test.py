@@ -83,6 +83,7 @@ def test(page, directory):
     page.locator('#convert').click()
     expect(page.locator('#result')).to_be_visible()
     expect(page.locator('#preview')).to_be_visible()
+    page.locator('#preview').evaluate('(img) => img.decode()')
     svg = download('#download', 'out.svg')
     report = json.loads(download('#report', 'report.json'))
     assert b'<circle cx="25" cy="-30" r="5"/>' in svg
@@ -129,6 +130,7 @@ def test(page, directory):
     row(2).get_by_role('button', name='second.dat', exact=True).click()
     expect(page.locator('#bounds')).to_contain_text('1 entity')
     expect(page.locator('#preview')).to_be_visible()
+    page.locator('#preview').evaluate('(img) => img.decode()')
     result = download('#download', 'out.dxf')
     document = ezdxf.read(io.StringIO(result.decode()))
     audit = document.audit()
@@ -157,7 +159,12 @@ def test(page, directory):
     expect(row(0).get_by_role('button', name='mobile.svg', exact=True)).to_be_focused()
     page.keyboard.press('Tab')
     expect(row(0).get_by_role('combobox')).to_be_focused()
-    assert page.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth')
+    overflow = page.evaluate("""() => {
+        if (document.documentElement.scrollWidth <= window.innerWidth) return [];
+        return [document.documentElement.scrollWidth, ...Array.from(document.querySelectorAll('body *'), element => [element.id || element.tagName, element.getBoundingClientRect().right])
+            .filter(([, right]) => right > window.innerWidth)];
+    }""")
+    assert not overflow, overflow
     print('PASS mobile reflow and keyboard access')
 
 
@@ -201,7 +208,7 @@ def main(selection):
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with TemporaryDirectory() as temp, sync_playwright() as playwright:
-            engine = playwright.firefox if selection == 'firefox' else playwright.chromium
+            engine = getattr(playwright, selection) if selection in ('firefox', 'webkit') else playwright.chromium
             browser = engine.launch(**({'channel': selection} if selection in ('chrome', 'msedge') else {}))
             context = browser.new_context(accept_downloads=True, service_workers='block')
             origin = f'http://127.0.0.1:{server.server_port}'
@@ -209,7 +216,9 @@ def main(selection):
 
             def route(request_route):
                 request = request_route.request
-                if not request.url.startswith(origin + '/'):
+                if request.url.startswith('blob:' + origin + '/'):
+                    request_route.continue_()
+                elif not request.url.startswith(origin + '/'):
                     external.append(request.url)
                     request_route.abort()
                 elif request.method != 'GET' or request.post_data:
@@ -236,5 +245,5 @@ def main(selection):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--browser', choices=['chromium', 'chrome', 'msedge', 'firefox'], default='chromium')
+    parser.add_argument('--browser', choices=['chromium', 'chrome', 'msedge', 'firefox', 'webkit'], default='chromium')
     main(parser.parse_args().browser)
