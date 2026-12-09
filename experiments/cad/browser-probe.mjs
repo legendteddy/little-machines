@@ -9,6 +9,7 @@ const engineRoot = resolve('node_modules/@mlightcad/libredwg-web');
 const routes = new Map([
   ['/worker.mjs', [resolve('browser-worker.mjs'), 'text/javascript']],
   ['/engine.js', [resolve(engineRoot,'dist/libredwg-web.js'), 'text/javascript']],
+  ['/wasm/libredwg-web.js', [resolve(engineRoot,'wasm/libredwg-web.js'), 'text/javascript']],
   ['/wasm/libredwg-web.wasm', [resolve(engineRoot,'wasm/libredwg-web.wasm'), 'application/wasm']]
 ]);
 const requests = [];
@@ -56,7 +57,7 @@ try {
     window.labWorker=worker;
     await new Promise((ok,fail)=>{
       const timer=setTimeout(()=>{worker.terminate();fail(new Error('Worker init timeout'));},30000);
-      worker.onmessage=({data})=>{clearTimeout(timer);if(data.kind==='ready')ok();else fail(new Error('Unexpected init response'));};
+      worker.onmessage=({data})=>{clearTimeout(timer);if(data.kind==='ready')ok();else fail(new Error('Worker init: '+(data.message||data.kind)));};
       worker.onerror=e=>{clearTimeout(timer);fail(new Error(e.message||'Worker init failed'));};
     });
     window.runLab = (buffer)=>new Promise((ok,fail)=>{
@@ -93,6 +94,8 @@ try {
   console.log(JSON.stringify({status:'pass',operation:'browser DWG-to-DXF',...info,invalidSignatureRejected:true,serverRequestsDuringOfflineConversion:requests.length-count,externalRequestsObserved:outside.length,validation:'pending independent DXF check'}));
   await page.evaluate(()=>{window.labWorker.terminate();URL.revokeObjectURL(document.querySelector('#output').href);});
 } finally {
+  console.log('Loopback asset requests:', JSON.stringify(requests));
+  console.log('Denied loopback requests:', JSON.stringify(denied));
   if(browser) await browser.close();
   await new Promise(ok=>server.close(ok));
 }

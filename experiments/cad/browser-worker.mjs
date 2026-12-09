@@ -1,7 +1,13 @@
 // Experimental worker, not production hardening.
-import { LibreDwg } from '/engine.js';
-const engine = await LibreDwg.create(new URL('/wasm/', self.location.href).href);
-self.postMessage({kind:'ready'});
+let engine;
+try {
+  const { LibreDwg } = await import('/engine.js');
+  engine = await LibreDwg.create(new URL('/wasm/', self.location.href).href);
+  self.postMessage({kind:'ready'});
+} catch (error) {
+  self.postMessage({kind:'init-failed',message:String(error)});
+  throw error;
+}
 self.onmessage = ({data}) => {
   try {
     const bytes = new Uint8Array(data);
