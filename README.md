@@ -4,7 +4,7 @@ A collection of carefully engineered, specialised software for real-world work.
 
 Small software. Serious work.
 
-**Status:** Planning and technical feasibility. No conversion engine or public application is released yet.
+**Status:** The [Little Machines development preview](https://little-machines-651.pages.dev/) is available. The CAD Converter exposes manually selected laboratory routes for supported files. Results are unverified for production and CNC use.
 
 The first application is a professional file converter, with CAD interchange as its initial feasibility target. Other applications must earn their place by solving a specific problem exceptionally well.
 
@@ -18,7 +18,7 @@ The first application is a professional file converter, with CAD interchange as 
 - [Agent instructions](AGENTS.md) — contribution and execution rules.
 - [Capability manifest](capabilities.json) — current availability, not a marketing list.
 
-The website will process files on-device, without mandatory accounts, file uploads or dedicated processing servers. No video conversion. No PWA/offline workspace requirement. Optional opt-in technical telemetry is planned, not active; no file contents, filenames or personal tracking.
+The preview processes files on-device without mandatory accounts, file uploads or dedicated processing servers. No video conversion. No PWA/offline workspace requirement. Optional opt-in technical telemetry is planned and is currently disabled. It excludes file contents, filenames and personal tracking.
 
 Little Machines is a provisional brand. Application names, logos and design tokens must be separable from processing logic.
 

@@ -1,6 +1,6 @@
 # Milestones and gates
 
-M0 feasibility remains active; M1 is unqualified. No public release or production registration. The active qualification work is tracked in the [live coordination register](https://github.com/legendteddy/little-machines/blob/coordination/chatgpt-review/docs/MULTI-AGENT-REGISTER.md) (separate branch; never merge it for context). Exact evidence lives in [task reports](IMPLEMENTATION-HANDOVER.md); [FEASIBILITY.md](FEASIBILITY.md) records persistent risks.
+M0 feasibility remains active and M1 is unqualified. The public development preview is available with laboratory capabilities. The active qualification work is tracked in the [live coordination register](https://github.com/legendteddy/little-machines/blob/coordination/chatgpt-review/docs/MULTI-AGENT-REGISTER.md) (separate branch; never merge it for context). Exact evidence lives in [task reports](IMPLEMENTATION-HANDOVER.md) and [FEASIBILITY.md](FEASIBILITY.md) records persistent risks.
 
 | Milestone | Deliverable | Gate |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ M2 includes basic agent-friendly UI and machine-readable discovery. Do not publi
 
 ## Current development priority
 
-Build the isolated product preview on the Hybrid CAD Lab checkpoint using hosted builds and browser tests. M0/M1 release status and all independent gates below remain unchanged; the immediate focus is product interaction, static delivery, accessibility and lean architecture. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. Public access to the development preview is approved, but actual deployment remains gated by host security and corresponding-source/notice obligations. No production capabilities.
+The isolated preview on the Hybrid CAD Lab checkpoint uses hosted builds and browser tests. The [deployment record](IMPLEMENTATION-HANDOVER.md#public-development-preview) records the published build and its test coverage. All revisions remain subject to the host security, corresponding-source, notice and independent qualification gates below. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. The production capability registry remains empty.
 
 ## M0 / M1 qualification priorities
 
