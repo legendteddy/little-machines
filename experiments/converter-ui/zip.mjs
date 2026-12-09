@@ -20,7 +20,7 @@ export async function makeZip(entries,budget){
   if(!Number.isSafeInteger(limit)||limit<=0||entries.length<1||entries.length>12)throw Error('ZIP limits');
   let payload=0;
   for(const {name,blob} of entries){
-    if(!(blob instanceof Blob)||!blob.size||!/^[- a-z0-9_.]{1,130}\.(dxf|svg|dwg|json)$/i.test(name))throw Error('ZIP entry');
+    if(!(blob instanceof Blob)||!blob.size||!/^[- a-z0-9_.]{1,130}\.(dxf|svg|dwg|json|png|jpe?g|webp)$/i.test(name))throw Error('ZIP entry');
     payload+=blob.size;
   }
   if(payload>limit)throw Error('ZIP budget');

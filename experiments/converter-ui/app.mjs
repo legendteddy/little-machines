@@ -38,9 +38,34 @@ const routeGuidance={
   'dwg-dxf-experimental':'Experimental DXF decoding is available only in this Lab.',
   'dxf-dwg-experimental':'Experimental DWG encoding is available only in this Lab.',
 };
-const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
+const RASTER_INPUT=8*1024*1024;
+let rasterReady, rasterModule;
+const imageFormats=['png','jpeg','webp'];
+const rasterPrefix=b=>b[0]===137&&b[1]===80&&b[2]===78&&b[3]===71||
+  b[0]===255&&b[1]===216&&b[2]===255||
+  b[0]===82&&b[1]===73&&b[2]===70&&b[3]===70&&b[8]===87&&b[9]===69&&b[10]===66&&b[11]===80;
+function rasterCapabilities(){
+  if(rasterReady)return rasterReady;
+  rasterReady=new Promise(resolve=>{
+    let worker,timer,complete=false;
+    const done=formats=>{if(complete)return;complete=true;clearTimeout(timer);worker?.terminate();resolve(formats);};
+    try{
+      worker=new Worker('./raster.worker.mjs',{type:'module'});
+      timer=setTimeout(()=>done([]),5000);
+      worker.onerror=()=>done([]);
+      worker.onmessage=({data})=>done(imageFormats.filter(f=>data?.supported?.includes(f)));
+      worker.postMessage({kind:'probe'});
+    }catch{done([]);}
+  });
+  return rasterReady;
+}
+const imageWarning=target=>target==='jpeg'?'JPEG is lossy and fills transparency with the selected background.':
+  target==='webp'?'WebP is re-encoded using the quality setting.':'PNG does not restore detail previously lost in compression.';
+const labels = {png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
-const eligibleRoutes=(job,includeLab)=>routesFor(job.format,runtime,{includeLab,includeHybrid})
+const eligibleRoutes=(job,includeLab)=>job.raster
+  ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
+  : routesFor(job.format,runtime,{includeLab,includeHybrid})
   .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
 const jobRoute = job => eligibleRoutes(job,allowLab.checked).find(op=>op.id===job.target);
 const detectedLabel=job=>job.binary?'Binary DXF':(labels[job.format]??'Unknown format');
@@ -49,7 +74,7 @@ const routeTitles={'dxf-svg':'SVG · Planar export','svg-dxf':'DXF · Planar rec
 const SAMPLE_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="80mm" viewBox="0 0 120 80"><polygon points="5 5 115 5 115 60 100 60 100 75 5 75" fill="none" stroke="black"/><circle cx="25" cy="25" r="5" fill="none" stroke="black"/><circle cx="90" cy="25" r="5" fill="none" stroke="black"/><circle cx="25" cy="55" r="5" fill="none" stroke="black"/></svg>';
 function outputFilename(job){
   const stem=job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0,100)||'drawing';
-  return stem+(job.result.format==='json'?'-inspection.json':'-converted.'+job.result.format);
+  return stem+(job.result.format==='json'?'-inspection.json':'-converted.'+(job.result.format==='jpeg'?'jpg':job.result.format));
 }
 
 function clearResult(job) {
@@ -93,6 +118,7 @@ function restoreViewer(focus=false){
   if(viewerDialog.open)return;
   if(drawing.parentNode!==viewerHost)viewerHost.append(drawing);
   element('expand-view').textContent='Expand';
+  element('expand-view').removeAttribute('aria-label');
   element('expand-view').setAttribute('aria-expanded','false');
   if(focus&&!drawing.hidden)element('expand-view').focus({preventScroll:true});
 }
@@ -108,7 +134,8 @@ function toggleViewer(){
   viewerDialog.append(drawing);
   try{viewerDialog.showModal();}
   catch{restoreViewer(true);return;}
-  element('expand-view').textContent='Close expanded view';
+  element('expand-view').textContent='Close';
+  element('expand-view').setAttribute('aria-label','Close expanded view');
   element('expand-view').setAttribute('aria-expanded','true');
   element('expand-view').focus({preventScroll:true});
 }
@@ -116,8 +143,68 @@ function formatDimension(n){
   const rounded=Number(n.toPrecision(7));
   return (rounded===n?'':'≈')+String(rounded);
 }
+function setPreview(img,url){
+  if(!url){img.removeAttribute('src');return;}
+  if(img.getAttribute('src')!==url)img.src=url;
+}
+function showRaster(job){
+  const info=job?.rasterInfo, result=info&&job.result;
+  const sourceImage=element('raster-source'), outputImage=element('raster-output');
+  element('raster-options').hidden=!info;
+  element('raster-output-card').hidden=!result;
+  element('jpeg-background-field').hidden=!(info&&job.target==='image-jpeg');
+  setPreview(sourceImage,info?job.sourceUrl:null);
+  setPreview(outputImage,result?.outputUrl);
+  if(!info)return;
+  const s=job.settings;
+  element('raster-source-caption').textContent='Source · '+info.width+' × '+info.height+' px · '+sizeLabel(job.file.size);
+  if(result)element('raster-output-caption').textContent='Output · '+result.width+' × '+result.height+' px · '+sizeLabel(result.outputBlob.size);
+  element('raster-settings').hidden=!job.target;
+  element('raster-fields').disabled=['running','queued'].includes(job.state);
+  element('jpeg-background').disabled=element('raster-fields').disabled;
+  element('quality-field').hidden=job.target==='image-png';
+  element('raster-size').hidden=!s.resize;
+  for(const [id,value] of [['raster-quality',s.quality],['raster-width',s.width],['raster-height',s.height],['jpeg-background',s.background]]){
+    if(document.activeElement!==element(id))element(id).value=value;
+  }
+  element('raster-resize').checked=s.resize;
+  element('raster-lock').checked=s.lock;
+  element('raster-error').hidden=!job.settingsError;
+  element('raster-error').textContent=job.settingsError??'';
+}
+const sizeLabel=n=>n>=1048576?(n/1048576).toFixed(2)+' MiB':n>=1024?(n/1024).toFixed(1)+' KiB':n+' bytes';
+function rasterSetting(e){
+  const job=selected;
+  if(!job?.rasterInfo||['queued','running'].includes(job.state))return;
+  const s=job.settings,field=e.target.id,base=job.rasterInfo;
+  s.quality=element('raster-quality').valueAsNumber;
+  s.resize=element('raster-resize').checked;
+  s.lock=element('raster-lock').checked;
+  s.background=element('jpeg-background').value;
+  s.width=element('raster-width').valueAsNumber;
+  s.height=element('raster-height').valueAsNumber;
+  if(s.resize&&s.lock){
+    if(field==='raster-height'){s.width=Math.round(s.height*base.width/base.height);element('raster-width').value=Number.isFinite(s.width)?s.width:'';}
+    else if(['raster-width','raster-lock','raster-resize'].includes(field)){
+      s.height=Math.round(s.width*base.height/base.width);element('raster-height').value=Number.isFinite(s.height)?s.height:'';
+    }
+  }
+  clearResult(job);
+  try{
+    if(s.resize)rasterModule.dimensions(s.width,s.height);
+    if(!Number.isInteger(s.quality)||s.quality<1||s.quality>100)throw Error('Enter a quality from 1 to 100.');
+    job.settingsError=null;job.state=job.target?'ready':'detected';
+  }catch(error){job.settingsError=error.message;job.state='detected';}
+  job.message=job.settingsError?'Check image settings.':'Ready to convert';
+  syncControls();
+}
+for(const id of ['raster-quality','raster-width','raster-height','raster-resize','raster-lock','jpeg-background'])
+  element(id).addEventListener('change',rasterSetting);
+element('raster-source').addEventListener('load',()=>element('raster-preview-error').hidden=true);
+element('raster-source').addEventListener('error',()=>element('raster-preview-error').hidden=false);
 function showDetails() {
   const job = selected;
+  showRaster(job);
   element('empty').hidden = Boolean(job);
   element('details').hidden = !job;
   const output = element('download');
@@ -149,16 +236,16 @@ function showDetails() {
   hint.hidden=Boolean(op);
   hint.textContent=!job.format?job.message:!job.hasTargets
     ? 'No compatible operation is available in this build.'
-    : !allowLab.checked?'Enable manual Lab routes, then choose a target.'
+    : !job.raster&&!allowLab.checked?'Enable manual Lab routes, then choose a target.'
     : eligibleRoutes(job,true).map(route=>routeGuidance[route.id]).filter(Boolean).join(' ')+' Choose a target to review its limits.';
   const scope=element('route-scope');
-  scope.hidden=!op;
+  scope.hidden=!op||Boolean(job.raster);
   element('scope').textContent=op?.scope??'';
   if(detailJob!==job||detailRoute!==op?.id||detailResult!==result){
     scope.open=Boolean(op&&!result);
     detailJob=job;detailRoute=op?.id;detailResult=result;
   }
-  element('loss').hidden = !op;
+  element('loss').hidden = !op||Boolean(job.raster&&op.target!=='jpeg');
   element('loss').textContent = op?.warning ?? '';
   const feedback=element('selection-feedback');
   feedback.hidden=!['running','queued','failed','cancelled'].includes(job.state);
@@ -167,14 +254,15 @@ function showDetails() {
   element('result').hidden = !result;
   if (!result) return;
 
-  element('result-summary').textContent = labels[result.format] + ' · ' +
+  element('result-summary').textContent = job.raster?'Format and dimensions checked · Visual fidelity unverified':labels[result.format] + ' · ' +
     result.record.output.bytes.toLocaleString() + ' bytes · Unverified fidelity';
   element('checks').textContent = result.record.validation.checks.join('. ') + '.';
   const units = result.format === 'dxf' ? 'mm' : result.record.details.units;
   if(!result.previewUrl)closeViewer();
   drawing.hidden = !result.previewUrl;
   element('viewer-dimensions').textContent='';
-  if (result.bounds) {
+  if(job.raster){element('bounds').hidden=true;}
+  else if (result.bounds) {
     const [minX, minY, maxX, maxY] = result.bounds;
     if(result.previewUrl)element('viewer-dimensions').textContent=
       formatDimension(maxX-minX)+' × '+formatDimension(maxY-minY)+' '+units+' · '+result.entityCount+(result.entityCount===1?' entity':' entities');
@@ -223,12 +311,13 @@ function syncControls() {
   zipButton.disabled=makingZip||running>0;
   if(zipButton.hidden){zipStatus.textContent='';zipStatus.hidden=true;}
   element('queue-title').textContent=workspace?'Queue':'File';
+  element('status').classList.toggle('visually-hidden',jobs.some(j=>j.message===element('status').textContent));
   element('queue-count').textContent=[jobs.length+' '+(jobs.length===1?'file':'files'),done+' complete',failed?failed+' failed':'',cancelled?cancelled+' cancelled':'',running?running+' pending':''].filter(Boolean).join(' · ');
   const guide=element('queue-guide');
   guide.textContent=ready?ready+' ready. Review each selected route’s warning before processing.'
     : running?'Processing on this device. You can cancel pending work.'
     : jobs.some(j=>j.state==='detecting')?'Detecting file formats…'
-    : !allowLab.checked?'Enable manual laboratory routes to select an operation.'
+    : !allowLab.checked&&jobs.some(j=>!j.raster&&j.state==='detected'&&j.hasTargets)?'Enable manual laboratory routes to select a CAD operation.'
     : jobs.some(j=>j.state==='detected'&&j.hasTargets)?'Choose a target for each file you want to process.'
     : done?'Outputs are ready to download. Fidelity remains unverified.'
     : failed||cancelled?'Review the message for each affected file. Retry where available.'
@@ -239,7 +328,7 @@ function syncControls() {
   element('drop-hint').textContent=jobs.length?(workspace?'or drop more files':'or drop a replacement'):'or drag and drop here';
   element('routing-description').textContent=allowLab.checked
     ? 'Choose a compatible target and review its limitations. No automatic experimental routing.'
-    : 'Formats are detected from contents. Enable manual Lab routes to choose a target.';
+    : 'Images use suggested targets. CAD Lab routes always require manual selection.';
   convertButton.textContent=ready?(workspace?'Process '+ready+' '+(ready===1?'file':'files'):'Process file'):'Process ready files';
   element('sample').hidden=Boolean(jobs.length);
   element('sample').disabled=!initialised||Boolean(active);
@@ -256,7 +345,7 @@ function syncControls() {
     job.line.textContent = job.message;
     job.row.dataset.state=job.state;
     job.targetSelect.closest('label').hidden = !job.hasTargets;
-    job.targetSelect.disabled = !allowLab.checked || immovable;
+    job.targetSelect.disabled = (!job.raster&&!allowLab.checked) || immovable;
     // Every ready route exposes its loss warning next to the file, not only in the selected detail pane.
     const route=jobRoute(job);
     job.warning.hidden=!route||job.state==='done';
@@ -281,12 +370,17 @@ function chooseMode(useWorkspace) {
   element('workspace').setAttribute('aria-pressed', String(workspace));
   source.multiple = workspace;
   element('capacity').textContent = workspace
-    ? 'Up to 12 files, 2 MiB per file and 16 MiB of source files in the workspace.'
-    : 'One file at a time, up to 2 MiB.';
+    ? 'Up to 12 files and 16 MiB total. Per file: images 8 MiB; CAD 2 MiB.'
+    : 'One file: images up to 8 MiB; CAD up to 2 MiB.';
   syncControls();
 }
 
 function requestFor(job) {
+  if(job.raster){
+    const s=job.settings,info=job.rasterInfo;
+    return {target:jobRoute(job).target,width:s.resize?s.width:info.width,height:s.resize?s.height:info.height,
+      quality:s.quality,background:s.background,checksum:checksum.checked};
+  }
   return {schemaVersion: SCHEMA_VERSION, operation: jobRoute(job).id, includeLab: allowLab.checked, checksum: checksum.checked};
 }
 
@@ -310,7 +404,7 @@ function finish(job, state, message, continueQueue = true, error = null, phase =
   if (state === 'failed' || state === 'cancelled') {
     clearResult(job);
     const issue = error ?? new OperationError(state==='cancelled'?'cancelled':'runtime',state==='cancelled'?'CANCELLED':'WORKER_FAILURE',message);
-    const record = failureRecord(job.request,runtime,issue,{phase,inputBytes:job.file.size,elapsedMs});
+    const record = job.raster?{schema:'little-machines-raster-failure-v1',inputBytes:job.file.size,settings:job.request,phase,elapsedMs,error:message}:failureRecord(job.request,runtime,issue,{phase,inputBytes:job.file.size,elapsedMs});
     job.failureUrl = URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
   }
   job.state = state;
@@ -352,6 +446,32 @@ function accept(job, result, deadline) {
   }
 }
 
+async function acceptRaster(job,data,run){
+  const error=m=>{throw Error(m);};
+  if(data?.error)error(data.error);
+  const r=job.request;
+  if(!(data?.bytes instanceof ArrayBuffer)||data.bytes.byteLength>rasterModule.RASTER_OUTPUT||
+     r.target!==data.format||r.width!==data.width||r.height!==data.height)error('Invalid image output. Nothing was retained.');
+  const checked=rasterModule.rasterInfo(new Uint8Array(data.bytes));
+  if(checked.format!==r.target||checked.width!==r.width||checked.height!==r.height||checked.orientation!==1)error('Output format or dimensions did not match.');
+  const outputBlob=new Blob([data.bytes],{type:rasterModule.MIME[r.target]});
+  const record={schema:'little-machines-raster-v1',runtime:'browser-worker',preview:true,
+    input:{...job.rasterInfo,bytes:job.file.size},settings:r,
+    output:{format:r.target,width:r.width,height:r.height,bytes:outputBlob.size},
+    validation:{status:'structural-only',checks:['Container signature matched','Output dimensions matched','Canvas output decoded again successfully']},
+    details:{warnings:['Visual fidelity and colour matching are unverified.','Source metadata is not retained; source colour profiles are not preserved.']}};
+  if(r.checksum){
+    const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+    record.input.sha256=await hash(await job.file.arrayBuffer());record.output.sha256=await hash(data.bytes);
+  }
+  if(active!==run)return;
+  const report=new Blob([JSON.stringify(record,null,2)],{type:'application/json'});
+  const bytes=outputBlob.size+report.size;
+  if(bytes+jobs.reduce((total,item)=>total+(item.result?.bytes??0),0)>MAX_RESULT_BYTES)error('Results exceed 24 MiB. Download and remove a result before retrying.');
+  const outputUrl=URL.createObjectURL(outputBlob),reportUrl=URL.createObjectURL(report);
+  job.result={...record.output,record,outputBlob,outputUrl,reportUrl,previewUrl:null,urls:[outputUrl,reportUrl],bytes};
+  finish(job,'done','Image ready to download.');
+}
 function pump() {
   if (active) return;
   const job = jobs.find(item => item.state === 'queued');
@@ -374,6 +494,14 @@ function pump() {
     if (active !== run) return;
     try {
       let asset;
+      if(job.raster){
+        const worker=new Worker('./raster.worker.mjs',{type:'module'});run.worker=worker;
+        worker.onerror=worker.onmessageerror=()=>{if(active===run)finish(job,'failed','Image worker unavailable. Try reloading the page.');};
+        worker.onmessage=({data})=>{if(active===run)void acceptRaster(job,data,run).catch(error=>{
+          if(active===run)finish(job,'failed',error.message);
+        });};
+        const bytes=reader.result;worker.postMessage({...job.request,bytes},[bytes]);return;
+      }
       if(jobRoute(job)?.hybrid){
         run.abort=new AbortController();
         job.message='Preparing conversion engine…';
@@ -440,6 +568,7 @@ function pump() {
 function remove(job) {
   if (job.state === 'running') finish(job, 'cancelled', 'Cancelled. No output retained.', false);
   clearResult(job);
+  if(job.sourceUrl)URL.revokeObjectURL(job.sourceUrl);
   const index = jobs.indexOf(job);
   jobs.splice(index, 1);
   job.row.remove();
@@ -477,8 +606,8 @@ async function add(file) {
   targetSelect.onchange = () => {
     clearResult(job);
     job.target = targetSelect.value;
-    job.state = job.target ? 'ready' : 'detected';
-    job.message = job.target ? 'Ready · Laboratory route' : 'Choose a target.';
+    job.state = job.target&&!job.settingsError ? 'ready' : 'detected';
+    job.message = job.target ? (job.raster?'Ready to convert':'Ready · Laboratory route') : 'Choose a target.';
     selected = job;
     syncControls();
   };
@@ -493,7 +622,29 @@ async function add(file) {
   try {
     const prefix = await file.slice(0, PROBE_LIMIT).arrayBuffer();
     if (!jobs.includes(job)) return;
-    job.format = detectFormat(new Uint8Array(prefix));
+    const header=new Uint8Array(prefix);
+    if(rasterPrefix(header)){
+      job.raster=true;
+      rasterModule??=await import('./raster.mjs');
+      const info=rasterModule.rasterInfo(new Uint8Array(await file.arrayBuffer()));
+      const targets=await rasterCapabilities();
+      if(!jobs.includes(job))return;
+      job.rasterInfo=info;job.format=info.format;
+      job.rasterTargets=targets.filter(f=>f!==info.format);
+      job.settings={width:info.width,height:info.height,quality:85,background:'white',lock:true,resize:false};
+      job.sourceUrl=URL.createObjectURL(file.slice(0,file.size,rasterModule.MIME[info.format]));
+      const suggested=(info.format==='webp'?'png':'webp');
+      const preferred=job.rasterTargets.includes(suggested)?suggested:job.rasterTargets[0];
+      for(const f of job.rasterTargets)targetSelect.add(new Option(labels[f]+(f===preferred?' · Suggested':''),'image-'+f));
+      job.target=preferred?'image-'+preferred:'';
+      targetSelect.value=job.target;
+      job.hasTargets=Boolean(preferred);
+      job.state=preferred?'ready':'detected';
+      job.message=detectedLabel(job)+' detected'+(preferred?' · '+labels[preferred]+' suggested':' · No compatible encoder in this browser');
+      syncControls();return;
+    }
+    if(file.size>INPUT_LIMIT)throw Error('CAD preview accepts files up to 2 MiB.');
+    job.format = detectFormat(header);
     job.binary=job.format==='dxf'&&new TextDecoder().decode(prefix.slice(0,18)).startsWith('AutoCAD Binary DXF');
     const routes = eligibleRoutes(job,true);
     for (const route of routes) targetSelect.add(new Option((route.title??routeTitles[route.id]??labels[route.target])+' · Lab',route.id));
@@ -501,9 +652,9 @@ async function add(file) {
     job.state = 'detected';
     job.message = job.format ? detectedLabel(job)+' detected' : 'Format not recognised';
     if (job.format && !job.hasTargets) job.message += ' · No available route';
-  } catch {
+  } catch (error) {
     job.state = 'failed';
-    job.message = 'Unable to detect the local file format.';
+    job.message = error.message||'Unable to detect the local file format.';
   }
   syncControls();
 }
@@ -511,11 +662,11 @@ async function add(file) {
 function intake(files){
   if(source.disabled){if(!initialised)status('Preparing converter. Add files when ready.');return;}
   const skipped = [];
-  if(!workspace&&files.length>1){files=files.slice(0,1);skipped.push('Quick Convert accepts one file. Use CAD Workspace for batches.');}
+  if(!workspace&&files.length>1){files=files.slice(0,1);skipped.push('Quick Convert accepts one file. Use Batch workspace for batches.');}
   let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
   for (const file of files) {
-    if (!file.size || file.size > INPUT_LIMIT) {
-      skipped.push(file.name + ' must be between 1 byte and 2 MiB.');
+    if (!file.size || file.size > RASTER_INPUT) {
+      skipped.push(file.name + ' must be between 1 byte and 8 MiB.');
     } else if (workspace && (jobs.length >= MAX_FILES || total + file.size > MAX_INPUT_BYTES)) {
       skipped.push('Workspace capacity reached. Remove files to add more.');
       break;
@@ -543,7 +694,6 @@ document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)e.preventDef
 zoom.addEventListener('change',e=>setZoom(e.target.value));
 element('zoom-in').addEventListener('click',()=>stepZoom(1));
 element('zoom-out').addEventListener('click',()=>stepZoom(-1));
-element('fit-view').addEventListener('click',()=>setZoom('fit'));
 element('grid-toggle').addEventListener('click',e=>{
   drawing.dataset.grid=String(drawing.dataset.grid!=='true');
   e.currentTarget.setAttribute('aria-pressed',drawing.dataset.grid);

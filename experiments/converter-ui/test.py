@@ -110,7 +110,7 @@ def test(page, directory):
     row(0).get_by_role('button', name='Remove replacement.dwg').click()
     print('PASS Quick Convert, content detection, explicit Lab route, preview, download and checksum')
 
-    page.get_by_role('button', name='CAD Workspace').click()
+    page.get_by_role('button', name='Batch workspace').click()
     page.get_by_label('Include SHA-256').uncheck()
     page.locator('#source').set_input_files([
         upload('unsafe.svg', b'<svg onload="alert(1)"></svg>'),

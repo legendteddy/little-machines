@@ -194,12 +194,12 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
                 print("A11Y "+name+" "+json.dumps(a11y[name]),flush=True)
                 assert not a11y[name]["violations"],a11y[name]
             page.goto(origin+"/")
-            expect(page.get_by_role("link",name="Open CAD Converter")).to_be_visible()
+            expect(page.get_by_role("link",name="Open File Converter")).to_be_visible()
             assert not any("wasm" in r or "acadrust" in r for r in requests)
             capture("homepage")
             start=time.perf_counter()
-            page.get_by_role("link",name="Open CAD Converter").click()
-            expect(page.get_by_role("heading",name="CAD Converter")).to_be_visible()
+            page.get_by_role("link",name="Open File Converter").click()
+            expect(page.get_by_role("heading",name="File Converter")).to_be_visible()
             expect(page.locator("html")).to_have_attribute("data-ready","true")
             expect(page.locator("#source")).to_be_enabled()
             timings["navigation_to_ready_ms"]=round((time.perf_counter()-start)*1000,1)
@@ -289,7 +289,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             assert page.locator("#download").get_attribute("href")==original_url
             page.get_by_role("button",name="Grid",exact=True).click()
             page.get_by_role("button",name="Dark",exact=True).click()
-            page.get_by_role("button",name="Fit",exact=True).click()
+            page.locator("#zoom").select_option("fit")
             expect(page.locator("#drawing")).to_have_attribute("data-zoom","fit")
             page.set_viewport_size({"width":390,"height":844})
             page.get_by_role("button",name="Expand",exact=True).click()
@@ -358,7 +358,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             # Batch warnings belong to every selected route, and each completed row
             # exposes its own download independently of the detail selection.
             page.locator(".job .remove").click()
-            page.get_by_role("button",name="CAD Workspace").click()
+            page.get_by_role("button",name="Batch workspace").click()
             page.get_by_role("button",name="Try a sample drawing").click()
             expect(page.locator(".job-status")).to_contain_text("SVG detected")
             page.locator("#source").set_input_files({"name":"second.dxf","mimeType":"application/dxf","buffer":raw})
@@ -408,6 +408,117 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             capture("batch-ready")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             audit_accessibility("batch-ready")
+            # Real raster fixtures: generated PNG RGBA and JPEG (then an EXIF-orientation fixture).
+            import struct,zlib
+            def png_fixture(width=8,height=4,header_width=None):
+                def chunk(name,data):
+                    return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data))
+                raw=b"".join(b"\0"+bytes([0,0,0,0])*(width//2)+bytes([240,80,20,255])*(width-width//2) for _ in range(height))
+                return b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",header_width or width,height,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b"")
+            pix=png_fixture()
+            page.goto(origin+"/converter/")
+            expect(page.locator("html")).to_have_attribute("data-ready","true")
+            assert not any(r.endswith("/raster.mjs") for r in requests),requests
+            page.locator("#source").set_input_files({"name":"transparent.txt","mimeType":"text/plain","buffer":pix})
+            expect(page.locator(".job-status")).to_contain_text("PNG detected")
+            expect(page.locator(".target")).to_have_value("image-webp")
+            expect(page.locator("#allow-lab")).not_to_be_checked()
+            page.locator("#raster-source").evaluate("(img)=>img.decode()")
+            expect(page.locator("#raster-source-caption")).to_contain_text("8 × 4 px")
+            page.locator(".target").select_option("image-jpeg")
+            expect(page.locator("#loss")).to_contain_text("fills transparency")
+            page.locator("#jpeg-background").select_option("black")
+            page.locator("#raster-settings summary").click()
+            page.locator("#raster-resize").check()
+            page.locator("#raster-width").fill("16")
+            page.locator("#raster-width").press("Tab")
+            expect(page.locator("#raster-height")).to_have_value("8")
+            jpeg=Path(temp)/"image.jpg"
+            page.locator("#convert").click()
+            expect(page.locator("#result-summary")).to_contain_text("Visual fidelity unverified")
+            with page.expect_download() as jpeg_dl:page.locator("#download").click()
+            jpeg_dl.value.save_as(jpeg)
+            assert jpeg.read_bytes().startswith(b"\xff\xd8\xff")
+            # The UI decoder is a different API than the worker decoder; sample pixels from its readback.
+            read_img="""async img=>{await img.decode();const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const x=c.getContext('2d');x.drawImage(img,0,0);return [c.width,c.height,...x.getImageData(0,0,1,1).data]}"""
+            px=page.locator("#raster-output").evaluate(read_img)
+            assert px[:2]==[16,8] and max(px[2:5])<25 and px[5]==255,px
+            at=time.perf_counter()
+            page.locator(".target").select_option("image-webp")
+            expect(page.locator("#result")).to_be_hidden()
+            page.evaluate("""()=>{document.querySelector('#convert').click();document.querySelector('#cancel').click()}""")
+            expect(page.locator(".job-status")).to_contain_text("cancelled",ignore_case=True)
+            expect(page.locator("#result")).to_be_hidden()
+            page.locator(".job .retry").click()
+            expect(page.locator("#raster-output")).to_be_visible()
+            timings["raster_cancel_retry_to_preview_ms"]=round((time.perf_counter()-at)*1000,1)
+            webp=Path(temp)/"image.webp"
+            with page.expect_download() as webp_dl:page.locator("#download").click()
+            webp_dl.value.save_as(webp)
+            wb=webp.read_bytes()
+            assert wb[:4]==b"RIFF" and wb[8:12]==b"WEBP"
+            px=page.locator("#raster-output").evaluate(read_img)
+            assert px[:2]==[16,8] and px[5]==0,px
+            capture("raster-desktop")
+            audit_accessibility("raster-desktop")
+            for name,w,h in [("tablet",768,1024),("mobile",390,844)]:
+                page.set_viewport_size({"width":w,"height":h})
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                capture("raster-"+name)
+                audit_accessibility("raster-"+name)
+            page.set_viewport_size({"width":1280,"height":900})
+            page.get_by_role("button",name="Batch workspace").click()
+            page.locator("#source").set_input_files([
+                {"name":"next.webp","mimeType":"application/octet-stream","buffer":wb},
+                {"name":"mixed.dxf","mimeType":"application/octet-stream","buffer":raw}
+            ])
+            expect(page.locator(".job")).to_have_count(3)
+            expect(page.locator(".job").nth(1).locator(".target")).to_have_value("image-png")
+            expect(page.locator(".job").nth(2).locator(".target")).to_be_disabled()
+            page.get_by_label("Choose laboratory targets manually").check()
+            page.locator(".job").nth(2).locator(".target").select_option("dxf-svg")
+            page.locator("#convert").click()
+            expect(page.locator("#queue-count")).to_contain_text("3 complete")
+            with page.expect_download() as mixed_dl:page.locator("#download-zip").click()
+            mixed_zip=Path(temp)/"mixed.zip";mixed_dl.value.save_as(mixed_zip)
+            with ZipFile(mixed_zip) as z:
+                assert z.testzip() is None
+                assert z.namelist()==["transparent-converted.webp","next-converted.png","mixed-converted.svg"]
+                assert z.read(z.namelist()[0])==wb
+                rgb=z.read(z.namelist()[1])
+                assert rgb.startswith(b"\x89PNG\r\n\x1a\n") and struct.unpack(">II",rgb[16:24])==(16,8)
+                assert b"<svg" in z.read(z.namelist()[2])
+            # JPEG main-frame orientation: EXIF 6 should rotate the synthetic landscape into portrait.
+            tiff=b"II"+struct.pack("<HIH",42,8,1)+struct.pack("<HHIHHI",274,3,1,6,0,0)
+            exif=b"Exif\0\0"+tiff
+            jb=jpeg.read_bytes(); oriented=jb[:2]+b"\xff\xe1"+struct.pack(">H",len(exif)+2)+exif+jb[2:]
+            page.goto(origin+"/converter/")
+            page.locator("#source").set_input_files({"name":"oriented.jpg","mimeType":"image/jpeg","buffer":oriented})
+            expect(page.locator("#raster-source-caption")).to_contain_text("8 × 16 px")
+            page.locator(".target").select_option("image-png")
+            page.locator("#convert").click()
+            expect(page.locator("#raster-output")).to_be_visible()
+            assert page.locator("#raster-output").evaluate(read_img)[:2]==[8,16]
+            page.locator("#source").set_input_files({"name":"oversize.png","mimeType":"image/png","buffer":png_fixture(header_width=16384)})
+            expect(page.locator(".job-status")).to_contain_text("13 megapixels")
+            expect(page.locator("#convert")).to_be_disabled()
+            expect(page.locator("#raster-options")).to_be_hidden()
+            page.locator("#source").set_input_files({"name":"truncated.png","mimeType":"image/png","buffer":pix[:-7]})
+            expect(page.locator(".job-status")).to_contain_text("malformed")
+            expect(page.locator("#convert")).to_be_disabled()
+            # Long real drawing: both ends must remain within the fit hitbox and no scrollbars in Fit.
+            page.locator("#source").set_input_files({"name":"wide.dxf","mimeType":"application/dxf","buffer":raw})
+            expect(page.locator(".job-status")).to_contain_text("DXF detected")
+            page.get_by_label("Choose laboratory targets manually").check()
+            page.locator(".target").select_option("dxf-svg")
+            page.locator("#convert").click()
+            expect(page.locator("#preview")).to_be_visible()
+            page.evaluate("""()=>{const d=document.querySelector('#preview'), b=URL.createObjectURL(new Blob(['<svg xmlns="http://www.w3.org/2000/svg" width="6000mm" height="30mm" viewBox="0 0 6000 30"><path d="M0 15H6000" stroke="black"/></svg>'],{type:'image/svg+xml'}));d.addEventListener('load',()=>URL.revokeObjectURL(b),{once:true});d.src=b;}""")
+            page.locator("#preview").evaluate("(img)=>img.decode()")
+            for width in (1280,768,390,360):
+                page.set_viewport_size({"width":width,"height":840})
+                assert page.locator("#viewport").evaluate("""v=>{const i=v.querySelector('img').getBoundingClientRect(),b=v.getBoundingClientRect();return v.scrollWidth===v.clientWidth&&v.scrollHeight===v.clientHeight&&i.left>=b.left&&i.right<=b.right&&i.top>=b.top&&i.bottom<=b.bottom}""")
+            print("RASTER_BROWSER_PASS all three formats, EXIF rotation, alpha/flattening, bounds, malformed input, cancellation/retry, mixed native ZIP and CAD Fit",flush=True)
             assert not blocked and not errors,(blocked,errors)
             print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit","synthetic sample reconstruction","per-file batch warnings","direct batch downloads and stale link removal","viewer dimensions and fit-relative zoom","keyboard and pointer pan","grid and dark canvas controls","expanded view and focus restoration","mobile expanded view and unchanged output URL","mobile queue review focus round trip and format guidance","lazy bounded ZIP and exact contents"]}))
             browser.close()

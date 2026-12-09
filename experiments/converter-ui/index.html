@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CAD Converter | Little Machines · Development preview</title>
+  <title>File Converter | Little Machines · Development preview</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
@@ -14,11 +14,11 @@
       <a class="brand" href="../" aria-label="Little Machines home">Little Machines</a>
       <span class="badge">Development preview</span>
     </header>
-    <div class="tool-heading"><div><p class="eyebrow">FILE CONVERTER / CAD</p><h1>CAD Converter</h1><p class="intro">Inspect, export and rewrite drawings.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
+    <div class="tool-heading"><div><p class="eyebrow">IMAGES / CAD</p><h1>File Converter</h1><p class="intro">Convert images and inspect or export drawings.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
 
     <div class="modes" role="group" aria-label="Conversion workspace">
       <button id="quick" aria-pressed="true" disabled>Quick Convert</button>
-      <button id="workspace" aria-pressed="false" disabled>CAD Workspace</button>
+      <button id="workspace" aria-pressed="false" disabled>Batch workspace</button>
     </div>
 
     <div class="layout">
@@ -28,13 +28,13 @@
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
           <div class="picker"><input type="file" id="source" aria-describedby="capacity" disabled><label for="source" id="source-label">Choose a local file</label></div>
           <p class="note" id="drop-hint">or drag and drop here</p>
-          <p class="note" id="capacity">One file at a time, up to 2 MiB.</p>
+          <p class="note" id="capacity">One file: images up to 8 MiB; CAD up to 2 MiB.</p>
           <button type="button" id="sample" class="sample-action" disabled>Try a sample drawing</button>
         </div>
         <div class="routing">
           <h3 id="routing-title">Smart Mode</h3>
           <label class="check-label"><input id="allow-lab" type="checkbox" disabled> Choose laboratory targets manually</label>
-          <p id="routing-description">Formats are detected from contents. Enable manual Lab routes to choose a target.</p>
+          <p id="routing-description">Formats are detected from contents. Images have suggested targets. CAD Lab requires manual approval.</p>
         </div>
         <p class="note" id="intake-note" role="status"></p>
         <div id="queue-section" hidden>
@@ -55,13 +55,14 @@
 
       <section class="panel inspection" aria-labelledby="details-heading">
         <h2 id="details-heading" tabindex="-1">Review &amp; output</h2>
-        <div id="empty" class="empty"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 15l3-4 5 6H8z"/></svg><h3>Review a drawing</h3><p class="note">Add a file to see compatible operations, limitations and available previews.</p></div>
+        <div id="empty" class="empty"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 15l3-4 5 6H8z"/></svg><h3>Review a file</h3><p class="note">Add PNG, JPEG, WebP or a CAD file to review available outputs.</p></div>
         <div id="details" hidden>
           <button id="back-to-file" type="button">Back to selected file</button>
           <h3 id="selected-name"></h3>
           <p id="format"></p>
           <p id="selection-hint" class="note"></p>
           <p id="loss" class="loss" hidden></p>
+          <label id="jpeg-background-field" hidden>JPEG transparency background <select id="jpeg-background"><option value="white">White</option><option value="black">Black</option></select></label>
           <details id="route-scope" hidden><summary>Supported scope</summary><p id="scope" class="note"></p></details>
           <p id="selection-feedback" class="feedback" hidden></p>
           <a id="failure-report" download="failure-record.json" hidden>Download failure record</a>
@@ -83,7 +84,6 @@
                     <label for="zoom" class="visually-hidden">Drawing zoom</label>
                     <select id="zoom"><option value="fit">Fit</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option><option value="400">400%</option></select>
                     <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
-                    <button id="fit-view" type="button">Fit</button>
                     <button id="grid-toggle" type="button" aria-pressed="true">Grid</button>
                     <button id="background-toggle" type="button" aria-pressed="false">Dark</button>
                     <button id="expand-view" type="button" aria-expanded="false" aria-controls="viewer-dialog">Expand</button>
@@ -99,6 +99,26 @@
             <ul id="warnings" hidden></ul>
             <details class="validation-details"><summary>Validation checks</summary><p class="note" id="checks"></p></details>
           </div>
+          <section id="raster-options" aria-label="Image settings" hidden>
+            <p id="raster-notice" class="note">Images are re-encoded; source metadata is not retained. Colours may shift. JPEG and WebP quality settings can lose detail.</p>
+            <div class="raster-previews">
+              <figure><figcaption id="raster-source-caption">Source</figcaption><img id="raster-source" alt="Source image preview"><p id="raster-preview-error" class="note" hidden>Source preview unavailable.</p></figure>
+              <figure id="raster-output-card" hidden><figcaption id="raster-output-caption">Output</figcaption><img id="raster-output" alt="Converted image preview"></figure>
+            </div>
+            <details id="raster-settings">
+              <summary>Image settings</summary>
+              <fieldset id="raster-fields"><legend class="visually-hidden">Image export settings</legend>
+                <label id="quality-field">Quality (1–100) <input id="raster-quality" type="number" min="1" max="100" value="85"></label>
+                <label class="check-label"><input id="raster-resize" type="checkbox"> Resize output</label>
+                <div id="raster-size" hidden>
+                  <label>Width (px) <input id="raster-width" type="number" min="1" max="4096"></label>
+                  <label>Height (px) <input id="raster-height" type="number" min="1" max="4096"></label>
+                  <label class="check-label"><input id="raster-lock" type="checkbox" checked> Lock aspect ratio</label>
+                </div>
+              </fieldset>
+            </details>
+            <p id="raster-error" class="feedback" data-state="failed" role="status" hidden></p>
+          </section>
         </div>
         <label id="checksum-setting" class="check-label"><input id="checksum" type="checkbox"> Include SHA-256 in processing records</label>
         <p class="note">Processing records are created locally and downloaded on request.</p>
