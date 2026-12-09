@@ -1,7 +1,7 @@
 name: M0 SVG DXF reverse qualification
 on:
   push:
-    branches: ['lab/m0-wasm-probe']
+    branches: ['lab/m0-wasm-probe', 'lab/cad-foundation']
     paths:
       - 'experiments/svg-dxf/**'
       - '.github/workflows/m0-svg-dxf.yml'

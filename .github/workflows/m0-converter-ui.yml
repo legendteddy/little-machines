@@ -1,16 +1,18 @@
 name: M0 local converter UI qualification
 on:
   push:
-    branches: ['lab/m0-wasm-probe']
+    branches: ['lab/m0-wasm-probe', 'lab/cad-foundation']
     paths:
       - 'experiments/converter-ui/**'
+      - 'experiments/dxf-svg/**'
+      - 'experiments/svg-dxf/**'
       - '.github/workflows/m0-converter-ui.yml'
 permissions:
   contents: read
 jobs:
   lab-ui:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     defaults:
       run:
         working-directory: experiments/converter-ui
@@ -18,10 +20,18 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      - name: Node operation contracts
+        run: node --test operations.test.mjs
       - name: Test tools
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 playwright==1.57.0
-          .venv/bin/playwright install chromium
-      - name: Actual browser file workflow
-        run: timeout 90s .venv/bin/python test.py
+          .venv/bin/playwright install --with-deps chromium firefox
+      - name: Chromium browser file workflow
+        run: timeout 75s .venv/bin/python test.py
+      - name: Chrome browser file workflow
+        run: timeout 75s .venv/bin/python test.py --browser chrome
+      - name: Edge browser file workflow
+        run: timeout 75s .venv/bin/python test.py --browser msedge
+      - name: Firefox browser file workflow
+        run: timeout 75s .venv/bin/python test.py --browser firefox

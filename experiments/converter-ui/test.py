@@ -1,69 +1,240 @@
-"""Actual browser file input/download integration; no production hosting."""
-import hashlib, io, json, tempfile, re
+"""Exercise browser file input, downloads, validation and queue isolation under strict CSP."""
+import argparse
+import hashlib
+import io
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
-from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+
 import ezdxf
-from playwright.sync_api import sync_playwright, expect
-ROOT=Path(__file__).resolve().parent.parent
-paths={ '/':('converter-ui/index.html','text/html'),'/style.css':('converter-ui/style.css','text/css'),'/app.mjs':('converter-ui/app.mjs','text/javascript'),'/worker.mjs':('converter-ui/worker.mjs','text/javascript'),'/dxf-svg/dxf-svg.mjs':('dxf-svg/dxf-svg.mjs','text/javascript'),'/svg-dxf/svg-dxf.mjs':('svg-dxf/svg-dxf.mjs','text/javascript')}
-requests=[]
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+PATHS = {
+    '/': ('converter-ui/index.html', 'text/html'),
+    '/style.css': ('converter-ui/style.css', 'text/css'),
+    '/app.mjs': ('converter-ui/app.mjs', 'text/javascript'),
+    '/operations.mjs': ('converter-ui/operations.mjs', 'text/javascript'),
+    '/svg-output.mjs': ('converter-ui/svg-output.mjs', 'text/javascript'),
+    '/worker.mjs': ('converter-ui/worker.mjs', 'text/javascript'),
+    '/dxf-svg/dxf-svg.mjs': ('dxf-svg/dxf-svg.mjs', 'text/javascript'),
+    '/svg-dxf/svg-dxf.mjs': ('svg-dxf/svg-dxf.mjs', 'text/javascript'),
+}
+CSP = (
+    "default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; "
+    "img-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+)
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
-        requests.append(self.path)
-        if self.path not in paths:self.send_error(404);return
-        path,mime=paths[self.path]
-        self.send_response(200);self.send_header('Content-Type',mime)
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; img-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
-        self.end_headers();self.wfile.write((ROOT/path).read_bytes())
-    def log_message(self,*args):pass
-server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
-Thread(target=server.serve_forever,daemon=True).start()
-try:
-    with tempfile.TemporaryDirectory() as td,sync_playwright() as p:
-        browser=p.chromium.launch()
-        context=browser.new_context(accept_downloads=True,service_workers='block')
-        origin=f'http://127.0.0.1:{server.server_port}'
-        external=[]
-        def route(r):
-            if r.request.url.startswith(origin+'/'):r.continue_()
-            else:external.append(r.request.url);r.abort()
-        context.route('**/*',route)
-        page=context.new_page();page.goto(origin)
-        assert page.locator('#convert').is_disabled()
-        doc=ezdxf.new('R2013');doc.units=4;doc.modelspace().add_circle((25,30),5)
-        path=Path(td)/'in.dxf';doc.saveas(path)
-        page.select_option('#operation','dxf-svg');page.locator('#source').set_input_files(str(path))
-        page.click('#convert');page.wait_for_selector('#result',state='visible')
-        assert page.locator('#preview').is_visible()
-        def download(selector,name):
-            with page.expect_download() as info:page.click(selector)
-            target=Path(td)/name;info.value.save_as(target);return target.read_bytes()
-        svg=download('#download','out.svg');record=json.loads(download('#report','report.json'))
-        assert b'<circle cx="25" cy="-30" r="5"/>' in svg
-        assert record['validation']['status']=='unverified'
-        assert record['input']['sha256']==hashlib.sha256(path.read_bytes()).hexdigest()
-        assert record['output']['sha256']==hashlib.sha256(svg).hexdigest()
-        print('PASS actual DXF to SVG download and processing record')
-        page.select_option('#operation','svg-dxf');assert page.locator('#result').is_hidden()
-        page.locator('#source').set_input_files({'name':'out.svg','mimeType':'image/svg+xml','buffer':svg})
-        page.click('#convert');page.wait_for_selector('#result',state='visible')
-        result=download('#download','out.dxf');d=ezdxf.read(io.StringIO(result.decode()))
-        audit=d.audit();assert not audit.errors and not audit.fixes
-        circle,=d.modelspace();assert circle.dxf.radius==5 and d.units==4
-        print('PASS SVG to DXF actual download and independent audit')
-        page.locator('#source').set_input_files({'name':'bad.svg','mimeType':'image/svg+xml','buffer':b'<script/>'})
-        page.click('#convert');expect(page.locator('#status')).to_have_text(re.compile(r'^Rejected:'))
-        assert page.locator('#result').is_hidden() and not page.locator('#download').get_attribute('href')
-        print('PASS invalid input and stale output removal')
-        page.locator('#source').set_input_files({'name':'ok.svg','mimeType':'image/svg+xml','buffer':svg})
-        page.evaluate("()=>{document.querySelector('#convert').click();document.querySelector('#cancel').click();}")
-        assert 'Cancelled' in page.locator('#status').inner_text()
-        assert page.locator('#result').is_hidden()
-        page.click('#convert');page.wait_for_selector('#result',state='visible')
-        print('PASS immediate cancellation and recovery')
-        assert not external,external
-        assert all(x in paths or x=='/favicon.ico' for x in requests),requests
-        print('PASS restricted asset requests, no observed external network',browser.version)
-        browser.close()
-finally:server.shutdown();server.server_close()
+        self.server.requests.append(self.path)
+        if self.path not in PATHS:
+            self.send_error(404)
+            return
+        path, mime = PATHS[self.path]
+        self.send_response(200)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Security-Policy', CSP)
+        self.end_headers()
+        self.wfile.write((ROOT / path).read_bytes())
+
+    def log_message(self, *args):
+        pass
+
+
+def upload(name, data):
+    return {'name': name, 'mimeType': 'application/octet-stream', 'buffer': data}
+
+
+def test(page, directory):
+    doc = ezdxf.new('R2013')
+    doc.units = 4
+    doc.modelspace().add_circle((25, 30), 5)
+    source = directory / 'fixture.dxf'
+    doc.saveas(source)
+    dxf = source.read_bytes()
+
+    def row(index):
+        return page.get_by_role('list', name='Conversion queue').get_by_role('listitem').nth(index)
+
+    def choose(index, target):
+        row(index).get_by_role('combobox').select_option(target)
+
+    def download(selector, filename):
+        with page.expect_download() as info:
+            page.locator(selector).click()
+        target = directory / filename
+        info.value.save_as(target)
+        return target.read_bytes()
+
+    expect(page.locator('#routing-title')).to_have_text('Smart Mode')
+    expect(page.locator('#convert')).to_be_disabled()
+    page.locator('#source').set_input_files(upload('drawing.txt', dxf))
+    expect(row(0)).to_contain_text('DXF detected')
+    expect(row(0).get_by_role('combobox')).to_be_disabled()
+    expect(page.locator('#convert')).to_be_disabled()
+    page.get_by_label('Choose laboratory targets manually').check()
+    choose(0, 'dxf-svg')
+    expect(page.locator('#loss')).to_contain_text('Layers')
+    page.get_by_label('Include SHA-256').check()
+    page.locator('#convert').click()
+    expect(page.locator('#result')).to_be_visible()
+    expect(page.locator('#preview')).to_be_visible()
+    svg = download('#download', 'out.svg')
+    report = json.loads(download('#report', 'report.json'))
+    assert b'<circle cx="25" cy="-30" r="5"/>' in svg
+    assert report['validation']['status'] == 'unverified'
+    assert len(report['validation']['checks']) == 1 and report['loss'] == 'lossy'
+    assert report['input']['sha256'] == hashlib.sha256(dxf).hexdigest()
+    assert report['output']['sha256'] == hashlib.sha256(svg).hexdigest()
+    page.locator('#source').set_input_files(upload('replacement.dwg', b'AC1015'))
+    expect(row(0)).to_contain_text('DWG detected')
+    expect(page.locator('#result')).to_be_hidden()
+    assert page.locator('#download').get_attribute('href') is None
+    row(0).get_by_role('button', name='Remove replacement.dwg').click()
+    print('PASS Quick Convert, content detection, explicit Lab route, preview, download and checksum')
+
+    page.get_by_role('button', name='CAD Workspace').click()
+    page.get_by_label('Include SHA-256').uncheck()
+    page.locator('#source').set_input_files([
+        upload('unsafe.svg', b'<svg onload="alert(1)"></svg>'),
+        upload('other.svg', b'AC1015'),
+        upload('second.dat', svg),
+        upload('third.dxf', dxf),
+    ])
+    expect(row(1)).to_contain_text('DWG detected')
+    expect(row(1)).to_contain_text('No available route')
+    expect(row(1).get_by_role('combobox')).to_have_count(0)
+    choose(0, 'svg-dxf')
+    choose(2, 'svg-dxf')
+    choose(3, 'dxf-svg')
+
+    # Cancel before the first file can be read. One click cancels the active and queued jobs.
+    page.evaluate("() => { document.querySelector('#convert').click(); document.querySelector('#cancel').click(); }")
+    expect(row(0)).to_contain_text('Queue cancelled')
+    expect(row(2)).to_contain_text('Cancelled before processing')
+    expect(row(3)).to_contain_text('Cancelled before processing')
+    row(0).get_by_role('button', name='Retry unsafe.svg').click()
+    row(2).get_by_role('button', name='Retry second.dat').click()
+    row(3).get_by_role('button', name='Retry third.dxf').click()
+    expect(row(0)).to_contain_text('Input could not be converted')
+    expect(row(2)).to_contain_text('Conversion complete')
+    expect(row(3)).to_contain_text('Conversion complete')
+    row(0).get_by_role('button', name='unsafe.svg', exact=True).click()
+    expect(page.locator('#result')).to_be_hidden()
+    assert page.locator('#download').get_attribute('href') is None
+    row(2).get_by_role('button', name='second.dat', exact=True).click()
+    expect(page.locator('#bounds')).to_contain_text('1 entity')
+    expect(page.locator('#preview')).to_be_visible()
+    result = download('#download', 'out.dxf')
+    document = ezdxf.read(io.StringIO(result.decode()))
+    audit = document.audit()
+    circle, = document.modelspace()
+    assert not audit.errors and not audit.fixes
+    assert circle.dxf.radius == 5 and document.units == 4
+    report = json.loads(download('#report', 'dxf-report.json'))
+    assert 'sha256' not in report['input'] and 'sha256' not in report['output']
+    assert len(report['validation']['checks']) == 2 and report['loss'] == 'reconstructive'
+    print('PASS mixed batch, queue cancellation, retry, unsafe input rejection, DXF preview and independent audit')
+
+    page.locator('#source').set_input_files([upload(f'large-{i}.dxf', dxf) for i in range(13)])
+    assert page.get_by_role('list', name='Conversion queue').get_by_role('listitem').count() == 12
+    expect(page.locator('#intake-note')).to_contain_text('capacity reached')
+    for _ in range(12):
+        row(0).get_by_role('button', name='Remove', exact=False).click()
+    page.locator('#source').set_input_files(upload('oversized.dxf', b'0' * (2 * 1024 * 1024 + 1)))
+    expect(page.locator('#intake-note')).to_contain_text('2 MiB')
+    expect(page.locator('#convert')).to_be_disabled()
+    print('PASS file count and per-file bounds')
+
+    page.set_viewport_size({'width': 360, 'height': 800})
+    page.locator('#source').set_input_files(upload('mobile.svg', svg))
+    choose(0, 'svg-dxf')
+    row(0).get_by_role('button', name='mobile.svg', exact=True).focus()
+    expect(row(0).get_by_role('button', name='mobile.svg', exact=True)).to_be_focused()
+    page.keyboard.press('Tab')
+    expect(row(0).get_by_role('combobox')).to_be_focused()
+    assert page.evaluate('() => document.documentElement.scrollWidth <= window.innerWidth')
+    print('PASS mobile reflow and keyboard access')
+
+
+def test_timeout(context, origin, dxf):
+    page = context.new_page()
+    page.add_init_script("""(() => {
+        const startTimer = window.setTimeout.bind(window);
+        window.fastTimeout = true;
+        window.setTimeout = (fn, delay, ...args) => startTimer(fn, delay === 15000 && window.fastTimeout ? 300 : delay, ...args);
+        const send = Worker.prototype.postMessage;
+        let stall = true;
+        Worker.prototype.postMessage = function (...args) {
+            if (!stall) return send.apply(this, args);
+            stall = false;
+        };
+        const stop = Worker.prototype.terminate;
+        Worker.prototype.terminate = function () {
+            window.terminated = (window.terminated || 0) + 1;
+            stop.call(this);
+        };
+    })();""")
+    page.goto(origin)
+    page.locator('#source').set_input_files(upload('timeout.dxf', dxf))
+    page.get_by_label('Choose laboratory targets manually').check()
+    page.get_by_role('combobox').select_option('dxf-svg')
+    page.locator('#convert').click()
+    expect(page.locator('#status')).to_contain_text('timed out')
+    assert page.evaluate('() => window.terminated') == 1
+    expect(page.locator('#result')).to_be_hidden()
+    # Restore full timeout for the recovery job.
+    page.evaluate("() => { window.fastTimeout = false; }")
+    page.get_by_role('button', name='Retry timeout.dxf').click()
+    expect(page.locator('#result')).to_be_visible()
+    page.close()
+    print('PASS simulated worker stall, timeout termination and fresh-worker retry')
+
+
+def main(selection):
+    server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    server.requests = []
+    Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        with TemporaryDirectory() as temp, sync_playwright() as playwright:
+            engine = playwright.firefox if selection == 'firefox' else playwright.chromium
+            browser = engine.launch(**({'channel': selection} if selection in ('chrome', 'msedge') else {}))
+            context = browser.new_context(accept_downloads=True, service_workers='block')
+            origin = f'http://127.0.0.1:{server.server_port}'
+            external, unexpected, errors = [], [], []
+
+            def route(request_route):
+                request = request_route.request
+                if not request.url.startswith(origin + '/'):
+                    external.append(request.url)
+                    request_route.abort()
+                elif request.method != 'GET' or request.post_data:
+                    unexpected.append((request.method, request.url))
+                    request_route.abort()
+                else:
+                    request_route.continue_()
+
+            context.route('**/*', route)
+            page = context.new_page()
+            page.on('pageerror', lambda error: errors.append(str(error)))
+            page.goto(origin)
+            directory = Path(temp)
+            test(page, directory)
+            test_timeout(context, origin, (directory / 'fixture.dxf').read_bytes())
+            assert not external and not unexpected and not errors, (external, unexpected, errors)
+            assert all(path in PATHS or path == '/favicon.ico' for path in server.requests), server.requests
+            print('PASS restricted network and worker assets', selection, browser.version)
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--browser', choices=['chromium', 'chrome', 'msedge', 'firefox'], default='chromium')
+    main(parser.parse_args().browser)

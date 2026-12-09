@@ -1,14 +1,86 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAD conversion lab | Little Machines</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script></head>
-<body><main>
-<header><p class="brand">LITTLE MACHINES / LAB 01</p><h1>CAD conversion</h1><p>Planar geometry, processed on your device. Experimental, not for production cutting.</p></header>
-<section aria-labelledby="convert-heading"><h2 id="convert-heading">Convert a file</h2>
-<label for="operation">Conversion</label><select id="operation"><option value="">Choose a laboratory operation</option><option value="dxf-svg">DXF to SVG</option><option value="svg-dxf">SVG to DXF</option></select>
-<p id="scope" class="note">Choose a direction to see its supported geometry and limitations.</p>
-<label for="source">Source file</label><input type="file" id="source" aria-describedby="scope">
-<div class="actions"><button id="convert" disabled>Convert</button><button id="cancel" disabled>Cancel</button></div>
-<p id="status" role="status" aria-live="polite">Select an operation and file.</p>
-</section>
-<section aria-labelledby="output-heading"><h2 id="output-heading">Result</h2><p id="empty">No output yet.</p><div id="result" hidden><p id="result-summary"></p><img id="preview" alt="Converted SVG geometry" hidden><div class="actions"><a id="download" download>Download output</a><a id="report" download="processing-record.json">Download processing record</a></div><h3>Limitations</h3><ul id="warnings"></ul></div></section>
-<footer>Local laboratory prototype. No uploads, telemetry or production release.</footer>
-</main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CAD Converter Lab | Little Machines</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main>
+    <header class="masthead">
+      <span class="brand">Little Machines</span>
+      <span class="badge">CAD Lab</span>
+    </header>
+    <h1>CAD Converter</h1>
+    <p class="intro">Inspect and convert supported planar drawings on this device.</p>
+
+    <div class="modes" role="group" aria-label="Conversion workspace">
+      <button id="quick" aria-pressed="true">Quick Convert</button>
+      <button id="workspace" aria-pressed="false">CAD Workspace</button>
+    </div>
+
+    <div class="layout">
+      <section class="panel intake" aria-labelledby="files-heading">
+        <h2 id="files-heading">Source files</h2>
+        <label for="source">Choose a local file</label>
+        <input type="file" id="source" aria-describedby="capacity">
+        <p class="note" id="capacity">One file at a time, up to 2 MiB.</p>
+        <div class="routing">
+          <h3 id="routing-title">Smart Mode</h3>
+          <p id="routing-description">Detects formats from their contents. There are no stable automatic routes in this build.</p>
+          <label><input id="allow-lab" type="checkbox"> Choose laboratory targets manually</label>
+        </div>
+        <p class="note" id="intake-note" role="status"></p>
+        <ul id="jobs" aria-label="Conversion queue"></ul>
+        <div class="actions">
+          <button id="convert" class="primary" disabled>Convert ready files</button>
+          <button id="cancel" disabled>Cancel queue</button>
+        </div>
+        <p id="status" role="status" aria-live="polite">Choose a source file.</p>
+      </section>
+
+      <section class="panel inspection" aria-labelledby="details-heading">
+        <h2 id="details-heading">Drawing details</h2>
+        <p id="empty" class="note">Select a file to inspect its route and conversion result.</p>
+        <div id="details" hidden>
+          <h3 id="selected-name"></h3>
+          <p id="format"></p>
+          <p id="scope" class="note"></p>
+          <p id="loss" class="loss" hidden></p>
+          <div id="result" hidden>
+            <p id="result-summary"></p>
+            <div class="drawing"><img id="preview" alt="Generated centreline drawing preview"></div>
+            <p id="bounds" class="note"></p>
+            <p class="note" id="checks"></p>
+            <ul id="warnings"></ul>
+            <div class="actions">
+              <a id="download" class="primary" download>Download output</a>
+              <a id="report" download>Download processing record</a>
+            </div>
+          </div>
+        </div>
+        <label id="checksum-setting"><input id="checksum" type="checkbox"> Include SHA-256 in processing records</label>
+        <p class="note">Processing records are created locally and downloaded on request.</p>
+      </section>
+    </div>
+    <footer>Laboratory results require independent review before production use.</footer>
+  </main>
+  <template id="job-template">
+    <li class="job">
+      <button class="inspect" type="button"></button>
+      <p class="job-status"></p>
+      <label class="target-label">
+        <span>Target format</span>
+        <select class="target"><option value="">Choose target</option></select>
+      </label>
+      <div class="job-actions">
+        <button type="button" class="retry" hidden>Retry</button>
+        <button type="button" class="cancel-job" hidden>Cancel</button>
+        <button type="button" class="remove">Remove</button>
+      </div>
+    </li>
+  </template>
+</body>
+</html>

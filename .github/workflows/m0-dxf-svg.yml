@@ -1,7 +1,7 @@
 name: M0 DXF SVG browser qualification
 on:
   push:
-    branches: ['lab/m0-wasm-probe']
+    branches: ['lab/m0-wasm-probe', 'lab/cad-foundation']
     paths:
       - 'experiments/dxf-svg/**'
       - '.github/workflows/m0-dxf-svg.yml'
@@ -24,4 +24,6 @@ jobs:
           .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 playwright==1.57.0
           .venv/bin/playwright install chromium
       - name: Execute worker and independent geometry tests
-        run: timeout 90s .venv/bin/python browser-test.py
+        run: |
+          timeout 60s .venv/bin/python test.py
+          timeout 90s .venv/bin/python browser-test.py

@@ -1,38 +1,323 @@
-const $=id=>document.getElementById(id);
-const operation=$('operation'),source=$('source'),convert=$('convert'),cancel=$('cancel');
-const scopes={'dxf-svg':'ASCII planar DXF: lines, circles, circular arcs and polylines. Explicit mm/in units. Styling, layers and metadata are not preserved.', 'svg-dxf':'Restricted centreline SVG: lines, circles, polygons and circular paths. Explicit mm/in viewport; no transforms or scripts. Output in mm relative to the viewport.'};
-let active=null,urls=[];
-function clearResult(){for(const url of urls)URL.revokeObjectURL(url);urls=[];$('result').hidden=true;$('empty').hidden=false;$('preview').hidden=true;$('preview').removeAttribute('src');for(const id of ['download','report'])$(id).removeAttribute('href');}
-function controls(){convert.disabled=!!active||!operation.value||!source.files.length;cancel.disabled=!active;source.disabled=!!active;operation.disabled=!!active;}
-function stop(message){if(active){clearTimeout(active.timer);active.worker?.terminate();active=null;}$('status').textContent=message;controls();}
-function changed(){clearResult();$('scope').textContent=scopes[operation.value]??'Choose a direction to see its supported geometry and limitations.';$('status').textContent='Select an operation and file.';controls();}
-operation.addEventListener('change',changed);source.addEventListener('change',changed);
-cancel.addEventListener('click',()=>{stop('Cancelled. No output retained.');clearResult();});
-convert.addEventListener('click',async()=>{
- if(active||!operation.value||!source.files.length)return;
- clearResult();const op=operation.value,file=source.files[0];
- if(file.size===0||file.size>2*1024*1024){$('status').textContent='Rejected: laboratory file size limit is 2 MiB.';return;}
- const job={worker:null,timer:null};active=job;controls();$('status').textContent='Processing locally…';
- try{
-  const bytes=await file.arrayBuffer();if(active!==job)return;
-  const worker=new Worker('./worker.mjs',{type:'module'});job.worker=worker;
-  job.timer=setTimeout(()=>{if(active===job)stop('Failed: processing timeout.');},15000);
-  worker.onerror=()=>{if(active===job)stop('Failed: worker error.');};
-  worker.onmessage=({data})=>{
-   if(active!==job)return;
-   if(data.error){stop('Rejected: '+data.error);return;}
-   try{
-    const svg=op==='dxf-svg',extension=svg?'svg':'dxf';
-    const output=URL.createObjectURL(new Blob([data.output],{type:svg?'image/svg+xml':'application/dxf'}));urls.push(output);
-    const record=URL.createObjectURL(new Blob([JSON.stringify(data.record,null,2)],{type:'application/json'}));urls.push(record);
-    $('download').href=output;$('download').download='converted.'+extension;$('report').href=record;
-    $('result-summary').textContent=data.output.length+' bytes · Unverified output · Laboratory only';
-    $('warnings').replaceChildren(...data.record.details.warnings.map(w=>{const li=document.createElement('li');li.textContent=w;return li;}));
-    if(svg){$('preview').src=output;$('preview').hidden=false;}
-    $('result').hidden=false;$('empty').hidden=true;stop('Conversion completed. Independent per-file validation not performed.');
-   }catch{clearResult();stop('Failed: unable to present output.');}
+import {
+  detectFormat, INPUT_LIMIT, PROBE_LIMIT, OperationError, problem, routesFor, TIMEOUT_MS,
+} from './operations.mjs';
+import {checkDrawing} from './svg-output.mjs';
+
+const MAX_FILES = 12;
+const MAX_INPUT_BYTES = 16 * 1024 * 1024;
+const MAX_RESULT_BYTES = 24 * 1024 * 1024;
+const runtime = 'browser-worker';
+const element = id => document.getElementById(id);
+const source = element('source');
+const allowLab = element('allow-lab');
+const checksum = element('checksum');
+const convertButton = element('convert');
+const cancelButton = element('cancel');
+const jobs = [];
+let selected = null;
+let active = null;
+let workspace = false;
+const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG'};
+const status = message => { element('status').textContent = message; };
+const jobRoute = job => routesFor(job.format, runtime, {includeLab: allowLab.checked})
+  .find(op => op.id === job.target);
+
+function clearResult(job) {
+  if (!job.result) return;
+  for (const url of job.result.urls) URL.revokeObjectURL(url);
+  job.result = null;
+}
+
+function showDetails() {
+  const job = selected;
+  element('empty').hidden = Boolean(job);
+  element('details').hidden = !job;
+  const output = element('download');
+  const report = element('report');
+  const preview = element('preview');
+  if (!job?.result) {
+    output.removeAttribute('href');
+    report.removeAttribute('href');
+    preview.removeAttribute('src');
+  }
+  if (!job) return;
+
+  const {result} = job;
+  const op = jobRoute(job);
+  element('selected-name').textContent = job.file.name;
+  element('format').textContent = (labels[job.format] ?? 'Undetermined format') + ' · ' +
+    job.file.size.toLocaleString() + ' bytes';
+  element('scope').textContent = op?.scope ?? (job.format === 'dwg'
+    ? 'DWG is under separate engine qualification. This interface has no DWG route.'
+    : job.format ? 'Choose a compatible target to review its supported geometry.' : job.message);
+  element('loss').hidden = !op;
+  element('loss').textContent = op?.warning ?? '';
+  element('result').hidden = !result;
+  if (!result) return;
+
+  element('result-summary').textContent = labels[result.format] + ' · ' +
+    result.record.output.bytes.toLocaleString() + ' bytes · Unverified fidelity';
+  element('checks').textContent = result.record.validation.checks.join('. ') + '.';
+  const units = result.format === 'dxf' ? 'mm' : result.record.details.units;
+  const [minX, minY, maxX, maxY] = result.bounds;
+  element('bounds').textContent = result.entityCount + (result.entityCount === 1 ? ' entity · ' : ' entities · ') +
+    'X ' + minX + ' to ' + maxX + ' · Y ' + minY + ' to ' + maxY + ' ' + units;
+  element('bounds').hidden = !workspace;
+  element('warnings').replaceChildren(...result.record.details.warnings.map(warning => {
+    const item = document.createElement('li');
+    item.textContent = warning;
+    return item;
+  }));
+  if (preview.getAttribute('src') !== result.previewUrl) preview.src = result.previewUrl;
+  const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
+  output.download = stem + '-converted.' + result.format;
+  output.href = result.outputUrl;
+  report.download = stem + '-processing-record.json';
+  report.href = result.reportUrl;
+}
+
+function syncControls() {
+  const pending = jobs.some(job => job.state === 'queued');
+  allowLab.disabled = Boolean(active) || pending;
+  source.disabled = !workspace && Boolean(active);
+  element('quick').disabled = jobs.length > 1;
+  convertButton.disabled = !jobs.some(job => job.state === 'ready' && jobRoute(job));
+  cancelButton.disabled = !active && !pending;
+  for (const job of jobs) {
+    const immovable = job.state === 'queued' || job.state === 'running';
+    job.inspect.setAttribute('aria-pressed', String(job === selected));
+    job.line.textContent = job.message;
+    job.targetSelect.closest('label').hidden = !job.hasTargets;
+    job.targetSelect.disabled = !allowLab.checked || immovable;
+    job.retry.hidden = !['failed', 'cancelled'].includes(job.state) || !jobRoute(job);
+    job.cancel.hidden = !immovable;
+  }
+  showDetails();
+}
+
+function chooseMode(useWorkspace) {
+  workspace = useWorkspace;
+  element('quick').setAttribute('aria-pressed', String(!workspace));
+  element('workspace').setAttribute('aria-pressed', String(workspace));
+  source.multiple = workspace;
+  source.labels[0].textContent = workspace ? 'Choose local files' : 'Choose a local file';
+  element('capacity').textContent = workspace
+    ? 'Up to 12 files, 2 MiB per file and 16 MiB of source files in the workspace.'
+    : 'One file at a time, up to 2 MiB.';
+  syncControls();
+}
+
+function requestFor(job) {
+  return {operation: jobRoute(job).id, includeLab: allowLab.checked, checksum: checksum.checked};
+}
+
+function enqueue(job) {
+  clearResult(job);
+  job.request = requestFor(job);
+  job.state = 'queued';
+  job.message = 'Queued';
+}
+
+function finish(job, state, message, continueQueue = true) {
+  if (active?.job === job) {
+    const run = active;
+    active = null;
+    clearTimeout(run.timer);
+    run.worker?.terminate();
+    if (run.reader.readyState === FileReader.LOADING) run.reader.abort();
+  }
+  job.state = state;
+  job.message = message;
+  status(message);
+  syncControls();
+  if (continueQueue) pump();
+}
+
+function accept(job, result) {
+  checkDrawing(result.preview, result.entityCount);
+  const {record} = result;
+  record.validation.checks.push('Generated SVG preview passed XML structure, viewport and shape count checks');
+  const report = new Blob([JSON.stringify(record, null, 2)], {type: 'application/json'});
+  const separatePreview = result.format !== 'svg';
+  const bytes = result.output.byteLength + (separatePreview ? result.preview.byteLength : 0) + report.size;
+  if (bytes + jobs.reduce((sum, item) => sum + (item.result?.bytes ?? 0), 0) > MAX_RESULT_BYTES) {
+    throw new OperationError('resource', 'RESULT_BUDGET', 'Results exceed 24 MiB. Download and remove a result before retrying.');
+  }
+  const urls = [];
+  function url(blob) {
+    const value = URL.createObjectURL(blob);
+    urls.push(value);
+    return value;
+  }
+  try {
+    const outputUrl = url(new Blob([result.output], {type: result.mime}));
+    const previewUrl = separatePreview ? url(new Blob([result.preview], {type: 'image/svg+xml'})) : outputUrl;
+    job.result = {
+      format: result.format, bounds: result.bounds, entityCount: result.entityCount, record,
+      outputUrl, previewUrl, reportUrl: url(report), urls, bytes,
+    };
+  } catch (error) {
+    for (const value of urls) URL.revokeObjectURL(value);
+    throw error;
+  }
+}
+
+function pump() {
+  if (active) return;
+  const job = jobs.find(item => item.state === 'queued');
+  if (!job) return;
+  const reader = new FileReader();
+  const run = {job, reader, worker: null, timer: null};
+  active = run;
+  job.state = 'running';
+  job.message = 'Processing locally…';
+  status(job.message);
+  syncControls();
+
+  run.timer = setTimeout(() => {
+    if (active === run) finish(job, 'failed', 'Processing timed out. No output retained.');
+  }, TIMEOUT_MS);
+  reader.onerror = () => {
+    if (active === run) finish(job, 'failed', 'Unable to read the local file.');
   };
-  worker.postMessage({operation:op,bytes},[bytes]);
- }catch{if(active===job)stop('Failed: unable to read file.');}
+  reader.onload = () => {
+    if (active !== run) return;
+    try {
+      const worker = new Worker('./worker.mjs', {type: 'module'});
+      run.worker = worker;
+      const workerError = () => {
+        if (active === run) finish(job, 'failed', 'The conversion worker failed.');
+      };
+      worker.onerror = workerError;
+      worker.onmessageerror = workerError;
+      worker.onmessage = ({data}) => {
+        if (active !== run) return;
+        if (data.error) {
+          finish(job, 'failed', data.error.message);
+          return;
+        }
+        try {
+          accept(job, data.result);
+          finish(job, 'done', 'Conversion complete. Fidelity remains unverified.');
+        } catch (error) {
+          finish(job, 'failed', problem(error).message);
+        }
+      };
+      const bytes = reader.result;
+      worker.postMessage({...job.request, bytes}, [bytes]);
+    } catch {
+      finish(job, 'failed', 'Unable to start the conversion worker.');
+    }
+  };
+  try {
+    reader.readAsArrayBuffer(job.file);
+  } catch {
+    finish(job, 'failed', 'Unable to read the local file.');
+  }
+}
+
+function remove(job) {
+  if (job.state === 'running') finish(job, 'cancelled', 'Cancelled. No output retained.', false);
+  clearResult(job);
+  const index = jobs.indexOf(job);
+  jobs.splice(index, 1);
+  job.row.remove();
+  if (selected === job) selected = jobs[index] ?? jobs.at(-1) ?? null;
+  if (!jobs.length) status('Choose a source file.');
+  (selected?.inspect ?? source).focus();
+  syncControls();
+  pump();
+}
+
+async function add(file) {
+  const row = element('job-template').content.firstElementChild.cloneNode(true);
+  const inspect = row.querySelector('.inspect');
+  const targetSelect = row.querySelector('.target');
+  const retry = row.querySelector('.retry');
+  const cancel = row.querySelector('.cancel-job');
+  const job = {
+    file, row, inspect, targetSelect, retry, cancel, line: row.querySelector('.job-status'),
+    state: 'detecting', message: 'Detecting format…', target: '', hasTargets: false,
+  };
+  inspect.textContent = file.name;
+  targetSelect.setAttribute('aria-label', 'Target format for ' + file.name);
+  for (const button of [retry, cancel, row.querySelector('.remove')]) {
+    button.setAttribute('aria-label', button.textContent + ' ' + file.name);
+  }
+  inspect.onclick = () => { selected = job; syncControls(); };
+  targetSelect.onchange = () => {
+    clearResult(job);
+    job.target = targetSelect.value;
+    job.state = job.target ? 'ready' : 'detected';
+    job.message = job.target ? 'Ready · Laboratory route' : 'Choose a target.';
+    selected = job;
+    syncControls();
+  };
+  retry.onclick = () => { enqueue(job); pump(); syncControls(); };
+  cancel.onclick = () => finish(job, 'cancelled', 'Cancelled. No output retained.');
+  row.querySelector('.remove').onclick = () => remove(job);
+  jobs.push(job);
+  element('jobs').append(row);
+  if (!selected) selected = job;
+  syncControls();
+
+  try {
+    const prefix = await file.slice(0, PROBE_LIMIT).arrayBuffer();
+    if (!jobs.includes(job)) return;
+    job.format = detectFormat(new Uint8Array(prefix));
+    const routes = routesFor(job.format, runtime, {includeLab: true});
+    for (const route of routes) targetSelect.add(new Option(labels[route.target] + ' · Lab', route.id));
+    job.hasTargets = routes.length > 0;
+    job.state = 'detected';
+    job.message = job.format ? labels[job.format] + ' detected' : 'Format not recognised';
+    if (job.format && !job.hasTargets) job.message += ' · No available route';
+  } catch {
+    job.state = 'failed';
+    job.message = 'Unable to detect the local file format.';
+  }
+  syncControls();
+}
+
+source.addEventListener('change', () => {
+  const files = [...source.files];
+  source.value = '';
+  const skipped = [];
+  let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
+  for (const file of files) {
+    if (!file.size || file.size > INPUT_LIMIT) {
+      skipped.push(file.name + ' must be between 1 byte and 2 MiB.');
+    } else if (workspace && (jobs.length >= MAX_FILES || total + file.size > MAX_INPUT_BYTES)) {
+      skipped.push('Workspace capacity reached. Remove files to add more.');
+      break;
+    } else {
+      if (!workspace && jobs.length) remove(jobs[0]);
+      total += file.size;
+      void add(file);
+    }
+  }
+  element('intake-note').textContent = skipped.slice(0, 3).join(' ');
+  if (files.length > 0 && jobs.length > 0) status('Review the detected formats and choose targets.');
 });
-controls();
+
+element('quick').onclick = () => chooseMode(false);
+element('workspace').onclick = () => chooseMode(true);
+allowLab.onchange = () => {
+  element('routing-title').textContent = allowLab.checked ? 'Manual laboratory routing' : 'Smart Mode';
+  syncControls();
+};
+convertButton.onclick = () => {
+  for (const job of jobs) if (job.state === 'ready' && jobRoute(job)) enqueue(job);
+  pump();
+  syncControls();
+};
+cancelButton.onclick = () => {
+  for (const job of jobs) {
+    if (job.state === 'queued') {
+      job.state = 'cancelled';
+      job.message = 'Cancelled before processing.';
+    }
+  }
+  if (active) finish(active.job, 'cancelled', 'Queue cancelled. No pending output retained.', false);
+  syncControls();
+};
+chooseMode(false);
