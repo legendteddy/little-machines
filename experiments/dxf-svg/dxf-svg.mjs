@@ -48,7 +48,7 @@ export function dxfToSvg(input) {
   }
   if (i!==pairs.length-1 || pairs[i][0]!==0 || pairs[i][1]!=='EOF') fail('INVALID_EOF');
   const header=sections.get('HEADER')??[];
-  const variable=(name,code)=>{const j=header.findIndex(p=>p[0]===9&&p[1]===name);if(j<0||header[j+1]?.[0]!==code)fail('HEADER_REQUIRED');return header[j+1][1];};
+  const variable=(name,code)=>{const hits=header.map((p,i)=>p[0]===9&&p[1]===name?i:-1).filter(i=>i>=0);if(hits.length!==1||header[hits[0]+1]?.[0]!==code)fail('HEADER_REQUIRED');return header[hits[0]+1][1];};
   const version=variable('$ACADVER',1);
   if(!['AC1015','AC1018','AC1021','AC1024','AC1027','AC1032'].includes(version))fail('VERSION_UNSUPPORTED');
   const units=variable('$INSUNITS',70);
@@ -94,14 +94,40 @@ export function dxfToSvg(input) {
         elements.push(`<path d="M ${p(...a)} A ${r} ${r} 0 ${sweep>180?1:0} 0 ${p(...b)}"/>`);
       }
     }else{
-      if(num(f,38,0)!==0||num(f,43,0)!==0||f.some(([k,v])=>[40,41,42].includes(k)&&number(v)!==0))fail('POLYLINE_BULGE_OR_WIDTH');
+      if(num(f,38,0)!==0||num(f,43,0)!==0||f.some(([k,v])=>[40,41].includes(k)&&number(v)!==0))fail('POLYLINE_WIDTH_OR_ELEVATION');
       const flags=num(f,70,0);if(![0,1,128,129].includes(flags))fail('POLYLINE_FLAGS');
-      const coords=f.filter(([k])=>k===10||k===20);
-      const n=num(f,90);if(!Number.isInteger(n)||n<2||coords.length!==2*n)fail('POLYLINE_COUNT');
+      const coords=f.filter(([k])=>[10,20,42].includes(k));
+      const n=num(f,90);if(!Number.isInteger(n)||n<2||n>10000)fail('POLYLINE_COUNT');
       const pts=[];
-      for(let j=0;j<coords.length;j+=2){if(coords[j][0]!==10||coords[j+1][0]!==20)fail('POLYLINE_COORDINATES');pts.push([number(coords[j][1]),number(coords[j+1][1])]);}
-      pts.forEach(q=>bound(...q));
-      elements.push(`<path d="M ${pts.map(q=>p(...q)).join(' L ')}${flags&1?' Z':''}"/>`);
+      for(let j=0;j<coords.length;){
+        if(coords[j]?.[0]!==10||coords[j+1]?.[0]!==20)fail('POLYLINE_COORDINATES');
+        const x=number(coords[j++][1]),y=number(coords[j++][1]);
+        const bulge=coords[j]?.[0]===42?number(coords[j++][1]):0;
+        pts.push([x,y,bulge]);
+      }
+      if(pts.length!==n)fail('POLYLINE_COUNT');
+      const closed=Boolean(flags&1);
+      if(!closed&&pts.at(-1)[2]!==0)fail('UNUSED_BULGE');
+      let d=`M ${p(...pts[0])}`;
+      for(let j=0;j<(closed?n:n-1);j++){
+        const [x,y,bulge]=pts[j], [a,b]=pts[(j+1)%n];
+        const dx=a-x,dy=b-y,len=Math.hypot(dx,dy);
+        if(len===0)fail('DEGENERATE_POLYLINE');
+        bound(x,y);bound(a,b);
+        if(bulge===0){d+=` L ${p(a,b)}`;continue;}
+        // DXF bulge is tan(included angle/4); flip SVG sweep after Y inversion.
+        const theta=4*Math.atan(bulge),offset=len*(1/bulge-bulge)/4;
+        const cx=(x+a)/2-dy/len*offset,cy=(y+b)/2+dx/len*offset;
+        const radius=len*(Math.abs(bulge)+1/Math.abs(bulge))/4;
+        if(![cx,cy,radius].every(v=>Number.isFinite(v)&&Math.abs(v)<=1e9)||radius<=0)fail('ARC_LIMIT');
+        const start=Math.atan2(y-cy,x-cx),tau=2*Math.PI;
+        const mod=v=>(v%tau+tau)%tau;
+        for(const t of [0,Math.PI/2,Math.PI,3*Math.PI/2]){
+          if(mod(theta>0?t-start:start-t)<=Math.abs(theta))bound(cx+radius*Math.cos(t),cy+radius*Math.sin(t));
+        }
+        d+=` A ${radius} ${radius} 0 ${Math.abs(theta)>Math.PI?1:0} ${theta>0?0:1} ${p(a,b)}`;
+      }
+      elements.push(`<path d="${d}${closed?' Z':''}"/>`);
     }
     counts[type]=(counts[type]??0)+1;
   }

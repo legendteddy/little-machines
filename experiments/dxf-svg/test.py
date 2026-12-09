@@ -21,7 +21,7 @@ def fixture(path,units=4,case='valid'):
     m.add_line((18,100),(582,100))
     m.add_arc((300,200),50,350,280)
     if case=='text':m.add_text('untrusted text <script>alert(1)</script>')
-    if case=='bulge':m.add_lwpolyline([(0,0,1),(20,20,0)],format='xyb')
+    if case=='width':m.add_lwpolyline([(0,0,2,2),(20,20,0,0)],format='xyse')
     if case=='3d':m.add_line((0,0,1),(10,10,1))
     if case=='hidden':m.add_line((0,0),(10,10),dxfattribs={'invisible':1})
     if case=='paper':doc.layout().add_line((0,0),(10,10))
@@ -53,7 +53,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             a=math.radians(350+290*f)
             approx(x,300+50*math.cos(a),.15);approx(y,-(200+50*math.sin(a)),.15)
         print('PASS scale and geometry',units,actual['lengths'])
-    for case,err in [('text','UNSUPPORTED_ENTITY:TEXT'),('bulge','POLYLINE_BULGE_OR_WIDTH'),('3d','NONPLANAR_ENTITY'),('hidden','LAYER_VISIBILITY_UNSUPPORTED'),('paper','PAPER_SPACE'),('offlayer','LAYER_VISIBILITY_UNSUPPORTED')]:
+    for case,err in [('text','UNSUPPORTED_ENTITY:TEXT'),('width','POLYLINE_WIDTH_OR_ELEVATION'),('3d','NONPLANAR_ENTITY'),('hidden','LAYER_VISIBILITY_UNSUPPORTED'),('paper','PAPER_SPACE'),('offlayer','LAYER_VISIBILITY_UNSUPPORTED')]:
         path=root/'negative.dxf';fixture(path,case=case);assert convert(path)=={'error':err},(case,convert(path));print('PASS rejection',case)
     path=root/'negative.dxf';fixture(path,units=0);assert convert(path)=={'error':'UNITS_UNSUPPORTED'}
     path.write_bytes(b'0\nSECTION\n2\nENTITIES\n');assert 'error' in convert(path)
