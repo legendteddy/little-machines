@@ -70,7 +70,27 @@
                 <a id="report" download>Download processing record</a>
               </div>
             </div>
-            <div id="drawing" class="drawing" data-zoom="fit"><div class="preview-toolbar"><span>Generated geometry</span><label for="zoom">Zoom <select id="zoom"><option value="fit">Fit</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label></div><div class="viewport" id="viewport" role="region" tabindex="0" aria-label="Drawing preview, scroll to inspect"><img id="preview" alt="Generated centreline drawing preview"></div></div>
+            <div id="viewer-host">
+              <div id="drawing" class="drawing" data-zoom="fit" data-grid="true" data-background="light">
+                <div class="preview-toolbar">
+                  <div class="viewer-heading"><strong>Drawing preview</strong><span id="viewer-dimensions" class="note"></span></div>
+                  <div class="viewer-tools" role="group" aria-label="Drawing view controls">
+                    <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+                    <label for="zoom" class="visually-hidden">Drawing zoom</label>
+                    <select id="zoom"><option value="fit">Fit</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option><option value="300">300%</option><option value="400">400%</option></select>
+                    <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+                    <button id="fit-view" type="button">Fit</button>
+                    <button id="grid-toggle" type="button" aria-pressed="true">Grid</button>
+                    <button id="background-toggle" type="button" aria-pressed="false">Dark</button>
+                    <button id="expand-view" type="button" aria-expanded="false" aria-controls="viewer-dialog">Expand</button>
+                  </div>
+                </div>
+                <div class="viewport" id="viewport" role="region" tabindex="0" aria-label="Generated drawing preview" aria-describedby="viewer-help">
+                  <div class="preview-stage"><img id="preview" alt="Generated centreline drawing preview" draggable="false"></div>
+                </div>
+                <p id="viewer-help" class="viewer-help">Generated geometry only. Grid is illustrative. Zoom, then drag or scroll to pan. Keyboard: arrows to pan, +/− to zoom, 0 to fit.</p>
+              </div>
+            </div>
             <p id="bounds" class="note"></p>
             <ul id="warnings" hidden></ul>
             <details class="validation-details"><summary>Validation checks</summary><p class="note" id="checks"></p></details>
@@ -82,6 +102,7 @@
     </div>
     <footer><span>Development preview · No production capability has been released.</span><span>Review laboratory results before professional use.</span></footer>
   </main>
+  <dialog id="viewer-dialog" aria-label="Expanded drawing preview"></dialog>
   <template id="job-template">
     <li class="job">
       <button class="inspect" type="button"></button>

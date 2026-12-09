@@ -43,6 +43,62 @@ function clearResult(job) {
   job.result = null;
 }
 
+// The viewer presents only the validated, generated SVG Blob already owned by the
+// selected result. Display settings never modify output bytes or processing records.
+const drawing=element('drawing'), viewport=element('viewport'), zoom=element('zoom');
+const viewerDialog=element('viewer-dialog'), viewerHost=element('viewer-host');
+const zoomLevels=['fit','125','150','200','300','400'];
+let pan=null;
+function stopPan(){
+  const id=pan?.id;
+  pan=null;
+  delete viewport.dataset.panning;
+  if(id!==undefined&&viewport.hasPointerCapture(id))viewport.releasePointerCapture(id);
+}
+function setZoom(value){
+  if(!zoomLevels.includes(value))return;
+  stopPan();
+  const x=(viewport.scrollLeft+viewport.clientWidth/2)/Math.max(1,viewport.scrollWidth);
+  const y=(viewport.scrollTop+viewport.clientHeight/2)/Math.max(1,viewport.scrollHeight);
+  drawing.dataset.zoom=value;
+  zoom.value=value;
+  const index=zoomLevels.indexOf(value);
+  element('zoom-out').disabled=index===0;
+  element('zoom-in').disabled=index===zoomLevels.length-1;
+  if(value==='fit')viewport.scrollTo(0,0);
+  else viewport.scrollTo(x*viewport.scrollWidth-viewport.clientWidth/2,y*viewport.scrollHeight-viewport.clientHeight/2);
+}
+function stepZoom(delta){
+  const i=zoomLevels.indexOf(zoom.value);
+  setZoom(zoomLevels[Math.max(0,Math.min(zoomLevels.length-1,i+delta))]);
+}
+function restoreViewer(focus=false){
+  if(viewerDialog.open)return;
+  if(drawing.parentNode!==viewerHost)viewerHost.append(drawing);
+  element('expand-view').textContent='Expand';
+  element('expand-view').setAttribute('aria-expanded','false');
+  if(focus&&!drawing.hidden)element('expand-view').focus({preventScroll:true});
+}
+function closeViewer(focus=false){
+  stopPan();
+  if(viewerDialog.open)viewerDialog.close();
+  restoreViewer(focus);
+}
+function toggleViewer(){
+  if(viewerDialog.open){closeViewer(true);return;}
+  if(drawing.hidden||typeof viewerDialog.showModal!=='function')return;
+  stopPan();
+  viewerDialog.append(drawing);
+  try{viewerDialog.showModal();}
+  catch{restoreViewer(true);return;}
+  element('expand-view').textContent='Close expanded view';
+  element('expand-view').setAttribute('aria-expanded','true');
+  element('expand-view').focus({preventScroll:true});
+}
+function formatDimension(n){
+  const rounded=Number(n.toPrecision(7));
+  return (rounded===n?'':'≈')+String(rounded);
+}
 function showDetails() {
   const job = selected;
   element('empty').hidden = Boolean(job);
@@ -51,6 +107,10 @@ function showDetails() {
   const report = element('report');
   const preview = element('preview');
   if (!job?.result) {
+    closeViewer();
+    drawing.hidden=true;
+    element('viewer-dimensions').textContent='';
+    setZoom('fit');
     output.removeAttribute('href');
     report.removeAttribute('href');
     preview.removeAttribute('src');
@@ -94,9 +154,13 @@ function showDetails() {
     result.record.output.bytes.toLocaleString() + ' bytes · Unverified fidelity';
   element('checks').textContent = result.record.validation.checks.join('. ') + '.';
   const units = result.format === 'dxf' ? 'mm' : result.record.details.units;
-  element('drawing').hidden = !result.previewUrl;
+  if(!result.previewUrl)closeViewer();
+  drawing.hidden = !result.previewUrl;
+  element('viewer-dimensions').textContent='';
   if (result.bounds) {
     const [minX, minY, maxX, maxY] = result.bounds;
+    if(result.previewUrl)element('viewer-dimensions').textContent=
+      formatDimension(maxX-minX)+' × '+formatDimension(maxY-minY)+' '+units+' · '+result.entityCount+(result.entityCount===1?' entity':' entities');
     element('bounds').textContent = result.entityCount + (result.entityCount === 1 ? ' entity · ' : ' entities · ') +
     'X ' + minX + ' to ' + maxX + ' · Y ' + minY + ' to ' + maxY + ' ' + units;
     element('bounds').hidden = false;
@@ -118,9 +182,9 @@ function showDetails() {
   }));
   if (!result.previewUrl) preview.removeAttribute('src');
   else if (preview.getAttribute('src') !== result.previewUrl) {
+    closeViewer();
     preview.src = result.previewUrl;
-    element('drawing').dataset.zoom='fit';
-    element('zoom').value='fit';
+    setZoom('fit');
   }
   const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
   output.download = outputFilename(job);
@@ -450,10 +514,52 @@ drop.addEventListener('dragleave',e=>{if(!drop.contains(e.relatedTarget))delete 
 drop.addEventListener('drop',e=>{e.preventDefault();delete drop.dataset.drag;intake([...e.dataTransfer.files]);});
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();});
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)e.preventDefault();});
-element('zoom').addEventListener('change',e=>{
-  element('drawing').dataset.zoom=e.target.value;
-  if(e.target.value==='fit')element('viewport').scrollTo(0,0);
+zoom.addEventListener('change',e=>setZoom(e.target.value));
+element('zoom-in').addEventListener('click',()=>stepZoom(1));
+element('zoom-out').addEventListener('click',()=>stepZoom(-1));
+element('fit-view').addEventListener('click',()=>setZoom('fit'));
+element('grid-toggle').addEventListener('click',e=>{
+  drawing.dataset.grid=String(drawing.dataset.grid!=='true');
+  e.currentTarget.setAttribute('aria-pressed',drawing.dataset.grid);
 });
+element('background-toggle').addEventListener('click',e=>{
+  drawing.dataset.background=drawing.dataset.background==='dark'?'light':'dark';
+  e.currentTarget.setAttribute('aria-pressed',String(drawing.dataset.background==='dark'));
+});
+element('expand-view').disabled=typeof viewerDialog.showModal!=='function';
+element('expand-view').addEventListener('click',toggleViewer);
+viewerDialog.addEventListener('cancel',e=>{e.preventDefault();closeViewer(true);});
+viewerDialog.addEventListener('close',()=>restoreViewer());
+viewport.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  const step=e.shiftKey?160:40;
+  const moves={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]};
+  if(Object.hasOwn(moves,e.key)){e.preventDefault();viewport.scrollBy(...moves[e.key]);}
+  else if(e.key==='+'||e.key==='='){e.preventDefault();stepZoom(1);}
+  else if(e.key==='-'){e.preventDefault();stepZoom(-1);}
+  else if(e.key==='0'){e.preventDefault();setZoom('fit');}
+});
+// Touch keeps native overflow scrolling and browser pinch magnification.
+// Mouse/pen drag pans only a magnified drawing; never intercept page scroll.
+viewport.addEventListener('pointerdown',e=>{
+  if(e.button!==0||!e.isPrimary||e.pointerType==='touch'||pan||
+     (viewport.scrollWidth<=viewport.clientWidth&&viewport.scrollHeight<=viewport.clientHeight))return;
+  // Keep the native scrollbar available.
+  const rect=viewport.getBoundingClientRect();
+  if(e.clientX>=rect.left+viewport.clientWidth||e.clientY>=rect.top+viewport.clientHeight)return;
+  e.preventDefault();
+  viewport.focus({preventScroll:true});
+  pan={id:e.pointerId,x:e.clientX,y:e.clientY,left:viewport.scrollLeft,top:viewport.scrollTop};
+  viewport.setPointerCapture(e.pointerId);
+  viewport.dataset.panning='true';
+});
+viewport.addEventListener('pointermove',e=>{
+  if(!pan||pan.id!==e.pointerId)return;
+  viewport.scrollTo(pan.left+pan.x-e.clientX,pan.top+pan.y-e.clientY);
+});
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+  viewport.addEventListener(type,e=>{if(pan?.id===e.pointerId)stopPan();});
+}
 element('view-result').addEventListener('click',e=>{
   e.preventDefault();element('details-heading').focus({preventScroll:true});
   element('details-heading').scrollIntoView({block:'start'});

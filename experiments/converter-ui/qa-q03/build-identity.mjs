@@ -1,2 +1,2 @@
 // Exact Git source blobs. Regenerate when these three files change; covered by Node test.
-export const ADAPTER_BUILD=Object.freeze({"adapter":"git-blob:87d3449a282c881744d7ff9ff27c21fc289b5426","worker":"git-blob:e9c3eabd5adb7a5220dcbe95b23b61be50ebd462","ui":"git-blob:5208aa6741fc9b9bfa0f61fef1e558ba41f02b23"});
+export const ADAPTER_BUILD=Object.freeze({"adapter":"git-blob:87d3449a282c881744d7ff9ff27c21fc289b5426","worker":"git-blob:e9c3eabd5adb7a5220dcbe95b23b61be50ebd462","ui":"git-blob:549bd5f34bc4e67bdb453f28858ceb87c6912ca3"});
