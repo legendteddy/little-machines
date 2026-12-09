@@ -1,0 +1,83 @@
+name: CAD qualification portable gates
+on:
+  push:
+    branches: ['agents/cad-q06-integration-ci', 'lab/cad-qualification']
+    paths:
+      - 'experiments/cad/**'
+      - 'experiments/hardened-cad/**'
+      - 'experiments/converter-ui/**'
+      - 'experiments/dxf-svg/**'
+      - 'experiments/svg-dxf/**'
+      - 'experiments/qa/**'
+      - 'experiments/independent-cad/**'
+      - '.github/workflows/**'
+      - 'capabilities.json'
+      - '!**/*.md'
+permissions:
+  contents: read
+concurrency:
+  group: cad-portable-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  contracts-and-evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare isolated pinned dependencies
+        run: |
+          node --version
+          python3 --version
+          git --version
+          python3 -m venv .local/venv
+          .local/venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          .local/venv/bin/pip freeze
+      - name: Q01 fidelity, schema and original defect reproduction
+        run: |
+          .local/venv/bin/python -m unittest discover -s experiments/cad -p test_release_gate.py -v
+          .local/venv/bin/python -m unittest discover -s experiments/cad/qa-q01 -p 'test_*.py' -v
+          .local/venv/bin/python experiments/cad/qa-q01/contract.py
+          git diff --exit-code -- experiments/cad/qa-q01/coverage-profile.json experiments/cad/qa-q01/evidence.schema.json
+          git cat-file -e '6978ea5cc2d6e3b118f7888efdf76c45e28530ec^{commit}'
+          .local/venv/bin/python experiments/cad/qa-q01/reproduce_evidence.py
+      - name: Q03 operation and inspection contracts and four independent fixtures
+        run: |
+          node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
+          .local/venv/bin/python experiments/converter-ui/qa-q03/fixture-readback.py
+      - name: Q02 containment simulations and pinned decoder preparation
+        run: |
+          node --test experiments/hardened-cad/qa-q02/output-bound.test.mjs
+          bash experiments/qa/ci-q06/fetch-trace-inputs.sh
+          .local/venv/bin/python experiments/hardened-cad/qa-q02/trace-source.test.py
+      - name: Q05 independent oracle negative and positive controls
+        run: |
+          cd experiments/qa/cad-q05
+          ../../../.local/venv/bin/python -m unittest -v test_reverse_qa
+      - name: Production registration remains empty
+        run: |
+          .local/venv/bin/python -c 'import json; d=json.load(open("capabilities.json")); assert d["released"] is False and d["applications"] == [] and d["tools"] == []'
+  planar-independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          python3 -m venv .local/venv
+          .local/venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          .local/venv/bin/python experiments/qa/cad-q05/planar_qa.py .local/planar
+  application-compatibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Require real application availability
+        run: |
+          echo 'BLOCKED: hosted Linux has no AutoCAD Core Console. Mandatory local gate must execute on Thomas against the exact final tree; portable results do not replace it.'
+          exit 1

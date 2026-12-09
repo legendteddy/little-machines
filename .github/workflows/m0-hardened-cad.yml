@@ -76,8 +76,7 @@ jobs:
           test "$(git -C libdxfrw rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
           cmake -S libdxfrw -B decoder -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
           timeout 300s cmake --build decoder -j2
-          if timeout 45s decoder/dwg2dxf/dwg2dxf reverse-browser.dwg -o reverse-independent.dxf; then
-            .venv/bin/python reverse-fixture.py check reverse-independent.dxf independent-libdxfrw || echo 'INDEPENDENT ORACLE: DXF audit or expected geometry failed'
-          else
-            echo 'INDEPENDENT ORACLE: decoder rejected the exported DWG'
-          fi
+          timeout 45s decoder/dwg2dxf/dwg2dxf reverse-browser.dwg -o reverse-independent.dxf
+          test -s reverse-independent.dxf
+          sha256sum reverse-source.dxf reverse-browser.dwg reverse-independent.dxf decoder/dwg2dxf/dwg2dxf
+          .venv/bin/python reverse-fixture.py check reverse-independent.dxf independent-libdxfrw
