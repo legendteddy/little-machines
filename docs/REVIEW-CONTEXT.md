@@ -68,3 +68,7 @@ Keep permanent policy in approved source documents; transient delegated implemen
 ## Public plugin distribution removed from current scope (2026-12-09)
 
 The owner decided not to pursue ChatGPT or Claude public plugins. This supersedes the prior plugin-distribution priority; do not pursue platform eligibility, packaging, directory submission or remote infrastructure for that purpose. Preserve the standalone static website, local processing and the already approved platform-neutral agent interfaces (local MCP, Agent Skills, CLI, SDK and discovery), subject to their original gates. Do not expand the active Codex assignment for plugin work. Revisit only on explicit owner instruction. Historical feasibility research remains in Git history; do not carry it as an active priority.
+
+## Experience-led product discovery (2026-12-09)
+
+The owner selected all 200 features and then rejected the dry utility-catalogue framing. Owner endorsed exploring creative, playful, experimental and practical experiences together. See docs/PRODUCT-DISCOVERY.md for the complete numbered inventory and ten exploratory concepts. The four proposed experience families and concepts are discovery hypotheses, not approved implementation scope. Preserve the existing converter milestone and all original requirements; do not expand Codex's current assignment, activate public plugins or approve new applications by implication. No fixed portfolio size until discovery and admission review.
