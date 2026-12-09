@@ -1,0 +1,192 @@
+{
+  "absolute_mm_per_component": 1e-06,
+  "additional_entity_payloads": {
+    "INSERT": "named block, transform, array and extrusion; attached attributes unsupported",
+    "LWPOLYLINE": "ordered xyseb vertices, flags; exact vertices if any nonzero bulge",
+    "SPLINE": "exact control and fit points, knots, weights and fields; basic payload checks"
+  },
+  "classification": "limited_lab_diagnostic_only",
+  "cli": {
+    "comparator": "two DXF paths; JSON stdout; exit 0 diagnostic report, 2 comparison/argument failure",
+    "gate": "JSON stdin; JSON stdout; exit 0 limited_checks_match, 2 blocked"
+  },
+  "common_fields": [
+    "layer",
+    "linetype",
+    "color",
+    "lineweight",
+    "ltscale",
+    "invisible",
+    "true_color",
+    "color_name",
+    "transparency",
+    "paperspace",
+    "shadow_mode",
+    "plotstyle_enum"
+  ],
+  "coverage_profile": "cad-q01-ordered-dxf-v1",
+  "entity_fields": {
+    "ARC": [
+      "center",
+      "radius",
+      "start_angle",
+      "end_angle",
+      "extrusion",
+      "thickness"
+    ],
+    "CIRCLE": [
+      "center",
+      "radius",
+      "extrusion",
+      "thickness"
+    ],
+    "ELLIPSE": [
+      "center",
+      "major_axis",
+      "ratio",
+      "start_param",
+      "end_param",
+      "extrusion"
+    ],
+    "INSERT": [
+      "name",
+      "insert",
+      "elevation",
+      "rotation",
+      "xscale",
+      "yscale",
+      "zscale",
+      "extrusion",
+      "row_count",
+      "column_count",
+      "row_spacing",
+      "column_spacing",
+      "attribs_follow"
+    ],
+    "LINE": [
+      "start",
+      "end",
+      "extrusion",
+      "thickness"
+    ],
+    "LWPOLYLINE": [
+      "elevation",
+      "extrusion",
+      "const_width",
+      "thickness",
+      "flags"
+    ],
+    "POINT": [
+      "location",
+      "extrusion",
+      "thickness",
+      "angle"
+    ],
+    "SPLINE": [
+      "degree",
+      "flags",
+      "start_tangent",
+      "end_tangent",
+      "extrusion",
+      "knot_tolerance",
+      "control_point_tolerance",
+      "fit_tolerance"
+    ]
+  },
+  "exceptions": [
+    "exact local block content and block header",
+    "exact bulged polyline vertices and spline representation",
+    "exact angles, directions, scale factors, flags and metadata",
+    "unknown/unsupported units or differing unit codes block"
+  ],
+  "legacy_aliases": {
+    "geometry_mismatches": "supported entity geometry OR common-property changes",
+    "matched_handle_layer_mismatches": "layer changes in ordered matched pairs",
+    "missing_or_changed_type_by_handle": "unmatched source positions or type changes"
+  },
+  "limitations": [
+    "DXF parsed representation only; not an independent DWG source oracle",
+    "Ordered correspondence only; reordered or differently parameterized equivalents may be rejected",
+    "Spline representation only; no reconstructed curve or sampled world-space equivalence",
+    "No full object graph, raw tag completeness, rendering, CAD application or CNC qualification"
+  ],
+  "matching": "same named space, same stored entity position and type, then fields; handles diagnostic only",
+  "metadata_checks": [
+    "header",
+    "layers",
+    "linetypes",
+    "named_tables",
+    "default_objects",
+    "layout_metadata",
+    "block_headers",
+    "ownership",
+    "insert_references"
+  ],
+  "physical_length_fields": [
+    "start",
+    "end",
+    "center",
+    "radius",
+    "thickness",
+    "elevation",
+    "const_width",
+    "location",
+    "insert",
+    "row_spacing",
+    "column_spacing",
+    "major_axis"
+  ],
+  "promotion_qualified": false,
+  "relative_tolerance": 0,
+  "report_schema_version": 2,
+  "required_fields": {
+    "ARC": [
+      "layer",
+      "center",
+      "radius",
+      "start_angle",
+      "end_angle"
+    ],
+    "CIRCLE": [
+      "layer",
+      "center",
+      "radius"
+    ],
+    "ELLIPSE": [
+      "layer",
+      "center",
+      "major_axis",
+      "ratio",
+      "start_param",
+      "end_param"
+    ],
+    "INSERT": [
+      "layer",
+      "name",
+      "insert"
+    ],
+    "LINE": [
+      "layer",
+      "start",
+      "end"
+    ],
+    "LWPOLYLINE": [
+      "layer",
+      "flags"
+    ],
+    "POINT": [
+      "layer",
+      "location"
+    ],
+    "SPLINE": [
+      "layer",
+      "degree",
+      "flags"
+    ]
+  },
+  "unchecked_material_policy": "block unsupported entities/properties, missing required parsed property, unknown flags, extension data, unresolved owner/reference, custom object/table scope, cyclic/deep block graph, nonfinite values",
+  "unit_mm_per_drawing_unit": {
+    "1": 25.4,
+    "4": 1.0
+  }
+}

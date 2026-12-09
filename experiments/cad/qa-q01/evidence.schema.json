@@ -1,0 +1,381 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Structural only. release_gate.py enforces exact Python types, unit support, coverage/counter reconciliation and failure reasons. Error envelopes intentionally do not satisfy this schema.",
+  "properties": {
+    "block_definition_mismatches": {
+      "type": "object"
+    },
+    "checked_geometry_by_type": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "coverage": {
+      "additionalProperties": false,
+      "properties": {
+        "absolute_mm": {
+          "const": 1e-06
+        },
+        "limitations": {
+          "const": [
+            "DXF parsed representation only; not an independent DWG source oracle",
+            "Ordered correspondence only; reordered or differently parameterized equivalents may be rejected",
+            "Spline representation only; no reconstructed curve or sampled world-space equivalence",
+            "No full object graph, raw tag completeness, rendering, CAD application or CNC qualification"
+          ]
+        },
+        "metadata_checks": {
+          "const": [
+            "header",
+            "layers",
+            "linetypes",
+            "named_tables",
+            "default_objects",
+            "layout_metadata",
+            "block_headers",
+            "ownership",
+            "insert_references"
+          ]
+        },
+        "metadata_mismatches": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "output_spaces": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "reference_spaces": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "spaces": {
+          "additionalProperties": {
+            "additionalProperties": false,
+            "properties": {
+              "checked_geometry_by_type": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "geometry_mismatches": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "handle_renumbered": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "matched_handle_layer_mismatches": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "missing_or_changed_type_by_handle": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "output_types": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "property_mismatches": {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array",
+                "uniqueItems": true
+              },
+              "reference_types": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "unchecked_geometry_by_type": {
+                "additionalProperties": {
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "propertyNames": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              "unchecked_properties": {
+                "items": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "type": "array",
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "checked_geometry_by_type",
+              "geometry_mismatches",
+              "handle_renumbered",
+              "matched_handle_layer_mismatches",
+              "missing_or_changed_type_by_handle",
+              "output_types",
+              "property_mismatches",
+              "reference_types",
+              "unchecked_geometry_by_type",
+              "unchecked_properties"
+            ],
+            "type": "object"
+          },
+          "propertyNames": {
+            "pattern": "^(model:Model|paper:.+|block:.+)$"
+          },
+          "required": [
+            "model:Model"
+          ],
+          "type": "object"
+        },
+        "unchecked_material": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "absolute_mm",
+        "limitations",
+        "metadata_checks",
+        "metadata_mismatches",
+        "output_spaces",
+        "reference_spaces",
+        "spaces",
+        "unchecked_material"
+      ],
+      "type": "object"
+    },
+    "coverage_profile": {
+      "const": "cad-q01-ordered-dxf-v1"
+    },
+    "fixture": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "geometry_mismatches": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "layer_semantic_mismatches": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "matched_handle_layer_mismatches": {
+      "minimum": 0,
+      "type": "integer"
+    },
+    "missing_or_changed_type_by_handle": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "output_audit": {
+      "additionalProperties": false,
+      "properties": {
+        "errors": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fixes": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "errors",
+        "fixes"
+      ],
+      "type": "object"
+    },
+    "output_layers": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "output_types": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "output_units": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "paper_space_mismatches": {
+      "type": "object"
+    },
+    "reference_audit": {
+      "additionalProperties": false,
+      "properties": {
+        "errors": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fixes": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "errors",
+        "fixes"
+      ],
+      "type": "object"
+    },
+    "reference_layers": {
+      "items": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "reference_types": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    },
+    "reference_units": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "schema_version": {
+      "const": 2
+    },
+    "status": {
+      "enum": [
+        "limited_checks_match",
+        "differences_require_review"
+      ]
+    },
+    "unchecked_geometry_by_type": {
+      "additionalProperties": {
+        "minimum": 1,
+        "type": "integer"
+      },
+      "propertyNames": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "block_definition_mismatches",
+    "checked_geometry_by_type",
+    "coverage",
+    "coverage_profile",
+    "geometry_mismatches",
+    "layer_semantic_mismatches",
+    "matched_handle_layer_mismatches",
+    "missing_or_changed_type_by_handle",
+    "output_audit",
+    "output_layers",
+    "output_types",
+    "output_units",
+    "paper_space_mismatches",
+    "reference_audit",
+    "reference_layers",
+    "reference_types",
+    "reference_units",
+    "schema_version",
+    "unchecked_geometry_by_type"
+  ],
+  "title": "CAD-Q01 version 2 diagnostic comparison report",
+  "type": "object"
+}
