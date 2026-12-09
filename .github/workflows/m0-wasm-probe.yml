@@ -39,3 +39,11 @@ jobs:
         run: timeout 90s node wasm-probe.mjs reference.dxf source.dwg converted.dxf
       - name: Independent DXF verification
         run: .venv/bin/python validate_line.py converted.dxf
+      - name: Install pinned browser test runner
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund @mlightcad/libredwg-web@0.9.10 playwright@1.51.1
+          ./node_modules/.bin/playwright install chromium
+      - name: Run loopback browser worker probe
+        run: timeout 100s node browser-probe.mjs
+      - name: Independently verify browser download
+        run: .venv/bin/python validate_line.py browser-converted.dxf

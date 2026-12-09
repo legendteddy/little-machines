@@ -1,0 +1,5 @@
+# M0 browser worker experiment
+
+Extends the Node probe on the isolated lab branch. Candidate and fixture are unchanged. Browser test runner is Playwright 1.51.1 with its matching Chromium. No production app or public hosting; an ephemeral loopback static server serves three allowlisted resources and a test page. Worker imports the pinned engine, loads WASM, and receives an ArrayBuffer from an actual browser file input. After engine initialization the browser context is offline; invalid signature is rejected, the public reference file is converted, and a Blob download is independently checked by ezdxf against the rounded AutoCAD reference. Bounded input length, timeout, restricted resource routes, CSP, blocked external requests and offline server request counts are experimental controls, not a complete sandbox or security audit. Test fixture only; no production files.
+
+Status: prepared, inspect workflow logs for actual result. Reverse conversion, memory/fuzz testing, larger drawings, cross-browser portability and redistribution review remain pending.
