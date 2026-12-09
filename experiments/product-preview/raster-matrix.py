@@ -149,7 +149,7 @@ def run(origin, flavor, photo, output):
         targets={}
         for source,raw in sample.items():
             upload(raw,"content-disguised.txt")
-            expect(page.locator(".job-status")).to_contain_text(source.upper()+" detected")
+            expect(page.locator(".job-status")).to_contain_text({"png":"PNG","jpeg":"JPEG","webp":"WebP"}[source]+" detected")
             available=page.locator(".target option").evaluate_all("all=>all.map(o=>o.value.replace('image-','')).filter(Boolean)")
             targets[source]=available
             assert set(available)==set(encoders)-{source},(flavor,source,encoders,available)
@@ -164,7 +164,9 @@ def run(origin, flavor, photo, output):
                 assert measure["exact_rgb"] or measure["psnr_db"]>=28,measure
                 assert measure["ssim_block_luma"]>=.86,measure
                 measured[f"{source}->{result}"]=measure
+                print("RASTER_DIRECTION",flavor,source,result,measure,flush=True)
         assert "png" in encoders and "jpeg" in encoders,(flavor,encoders)
+        print("RASTER_ENCODERS",flavor,browser.version,encoders,flush=True)
 
         upload(rgba,"alpha.png")
         target("jpeg")
@@ -195,6 +197,7 @@ def run(origin, flavor, photo, output):
             for x,y in [(8,8),(ref.width-8,8),(8,ref.height-8),(ref.width-8,ref.height-8)]:
                 assert max(abs(a-b) for a,b in zip(got.getpixel((x,y)),ref.getpixel((x,y))))<=4,(orientation,x,y)
 
+        print("RASTER_EXIF",flavor,"all eight orientations",flush=True)
         gray=Image.fromarray(np.tile(np.arange(256,dtype=np.uint8),(64,1)))
         upload(encode(gray,"PNG"),"gray.png");target("jpeg")
         got=convert("jpeg",gray.size).convert("RGB")
@@ -225,6 +228,7 @@ def run(origin, flavor, photo, output):
         page.keyboard.press("Escape")
         expect(page.locator("#expand-view")).to_be_focused()
 
+        print("RASTER_MIXED",flavor,"ZIP and focus restore",flush=True)
         page.goto(base)
         # Distinct tests: a tight dimension/pixel case, and high entropy near the separate byte ceiling.
         near=encode(Image.new("RGB",(4096,3173),(110,150,210)),"PNG")
@@ -278,6 +282,7 @@ def run(origin, flavor, photo, output):
             expect(page.locator("#status, .job-status, #intake-note").filter(has_text=label).first).to_be_attached()
             expect(page.locator("#convert")).to_be_disabled()
         page.goto(base)
+        print("RASTER_BOUNDS",flavor,"cancellation, retry, removal and safe bounds",flush=True)
         checks=[contrast(page,"#source-label","default",4.5),contrast(page,"#quick","selected",4.5),
                 contrast(page,"#convert","disabled (internal target, not WCAG requirement)",4.5)]
         page.locator("#source-label").hover()
