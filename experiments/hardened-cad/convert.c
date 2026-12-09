@@ -47,13 +47,12 @@ int lm_dxf_to_dwg(void) {
         dwg_free(&dwg);
         return error;
     }
-    /* Do not silently downgrade a source revision. */
-    if (dwg.header.version != R_2000) {
+    /* The importer can retain the requested target in version.
+       Check from_version for the actual source revision. */
+    if (dwg.header.from_version != R_2000 || dwg.header.version != R_2000) {
         dwg_free(&dwg);
         return DWG_ERR_NOTYETSUPPORTED;
     }
-    if (dwg.header.from_version == R_INVALID)
-        dwg.header.from_version = R_2000;
     error = dwg_write_file("/output.dwg", &dwg);
     dwg_free(&dwg);
     if (error != 0) unlink("/output.dwg");

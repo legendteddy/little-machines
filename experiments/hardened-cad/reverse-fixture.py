@@ -2,9 +2,9 @@
 import sys,json
 import ezdxf
 from pathlib import Path
-def generate(path):
+def generate(path, version='R2000'):
     assert not Path(path).exists()
-    d=ezdxf.new('R2000');d.units=4
+    d=ezdxf.new(version);d.units=4
     d.layers.new('PROFILE');d.layers.new('DRILL')
     m=d.modelspace()
     m.add_line((0,0),(100,50),dxfattribs={'layer':'PROFILE'})

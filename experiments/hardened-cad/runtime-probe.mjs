@@ -83,8 +83,10 @@ try{
  }
  const reverseSource=await readFile('reverse-source.dxf');
  const reverse={operation:'dxf-dwg'};
- const wrongVersion=await run('reverse-r2013',Buffer.from(reverseSource.toString().replace('AC1015','AC1027')),reverse);
+ const wrongVersion=await run('reverse-r2013',await readFile('reverse-r2013.dxf'),reverse);
  assert.equal(wrongVersion.kind,'failed');assert.notEqual(wrongVersion.status,0);assert.equal(wrongVersion.output,undefined);
+ const missingVersion=await run('reverse-missing-version',Buffer.from(reverseSource.toString().replace('$ACADVER','$OTHER')),reverse);
+ assert.equal(missingVersion.kind,'failed');assert.notEqual(missingVersion.status,0);assert.equal(missingVersion.output,undefined);
  const wrongSignature=await run('reverse-wrong-signature',source,reverse);
  assert.equal(wrongSignature.kind,'failed');assert.equal(wrongSignature.started,false);assert.equal(wrongSignature.output,undefined);
  const exported=await run('reverse-r2000',reverseSource,reverse);
@@ -96,7 +98,7 @@ try{
  const roundtrip=await run('reverse-browser-readback',exportedBytes);
  assert.equal(roundtrip.kind,'converted');
  await writeFile('reverse-browser.dxf',Uint8Array.from(roundtrip.output),{flag:'wx'});
- console.log(JSON.stringify({status:'runtime-probe-complete',cases:12,chromium:browser.version(),externalRequests:external.length}));
+ console.log(JSON.stringify({status:'runtime-probe-complete',cases:13,chromium:browser.version(),externalRequests:external.length}));
 }finally{
  if(browser)await browser.close();
  await new Promise(ok=>server.close(ok));

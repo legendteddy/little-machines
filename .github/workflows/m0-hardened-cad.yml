@@ -58,6 +58,7 @@ jobs:
       - name: Independently check source fixture and require Node reverse regression to pass
         run: |
           .venv/bin/python reverse-fixture.py generate reverse-source.dxf
+          .venv/bin/python reverse-fixture.py generate reverse-r2013.dxf R2013
           .venv/bin/python reverse-fixture.py check reverse-source.dxf
           timeout 75s node reverse-probe.mjs reverse-source.dxf reverse-output.dwg reverse-roundtrip.dxf
           .venv/bin/python reverse-fixture.py check reverse-roundtrip.dxf
