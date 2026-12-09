@@ -14,6 +14,7 @@ The first application is a professional file converter, with CAD interchange as 
 - [Architecture and agent integration](docs/ARCHITECTURE.md) — approved boundaries and provisional technology choices.
 - [Milestones and acceptance gates](docs/ROADMAP.md) — current work and verification criteria.
 - [Feasibility and risk register](docs/FEASIBILITY.md) — evidence, candidates and unresolved issues.
+- [Implementation handover](docs/IMPLEMENTATION-HANDOVER.md) for the current CAD Lab milestone.
 - [Agent instructions](AGENTS.md) — contribution and execution rules.
 - [Capability manifest](capabilities.json) — current availability, not a marketing list.
 
