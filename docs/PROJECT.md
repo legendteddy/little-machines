@@ -1,6 +1,6 @@
 # Project charter
 
-Baseline: 2026-12-09. Status: owner-approved product direction, pre-implementation.
+Baseline: 2026-12-09. Status: owner-approved product baseline. Milestone status is maintained in ROADMAP.md.
 
 Little Machines is a curated collection of specialised, niche, custom-built applications. Broad conversion coverage belongs to the converter; the ecosystem itself prioritises depth and real professional value. The first application is the universal file converter, beginning with CAD. Existing nesting software is a candidate for later integration, not a migration target today. CAD auditing, document extraction/OCR, spreadsheet auditing, financial reporting and other professional tools remain candidates.
 

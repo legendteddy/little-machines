@@ -1,6 +1,6 @@
 # Milestones and gates
 
-M0 feasibility remains active. The two restricted DXF/SVG Lab routes support single-file and batch conversion and have browser and fixture evidence. The strict native bridge can convert the simple forward fixture. One browser-generated R2000 DWG passed independent libdxfrw readback, and three complex forward fixtures still fail with DWG_ERR_UNHANDLEDCLASS. Wider fidelity, CAD application imports, parser security and licensing remain open. See the [implementation handover](IMPLEMENTATION-HANDOVER.md) for current evidence and [feasibility notes](FEASIBILITY.md) for the experiment history.
+M0 feasibility remains active; M1 is unqualified. No public release or production registration. The active qualification work is tracked in the [live coordination register](https://github.com/legendteddy/little-machines/blob/coordination/chatgpt-review/docs/MULTI-AGENT-REGISTER.md) (separate branch; never merge it for context). Exact evidence lives in [task reports](IMPLEMENTATION-HANDOVER.md); [FEASIBILITY.md](FEASIBILITY.md) records persistent risks.
 
 | Milestone | Deliverable | Gate |
 | --- | --- | --- |
@@ -15,14 +15,13 @@ M0 feasibility remains active. The two restricted DXF/SVG Lab routes support sin
 
 M2 includes basic agent-friendly UI and machine-readable discovery. Do not publish skills/tools for nonexistent operations. The order after M1 is adjustable by demonstrated need.
 
-## M0 / M1 immediate tasks
+## M0 / M1 qualification priorities
 
-1. Inspect pinned candidate source and packages. Confirm licence including transitive dependencies and corresponding-source obligations; document package size, runtime and build steps.
-2. Use authorised synthetic/reference fixtures: units mm/inches, layers, lines, arcs, circles, bulged polylines, blocks/transforms, splines, text, hidden geometry, model/paper space and representative malformed cases. Record fixture provenance/redistribution permission. Keep private production drawings outside public repo.
-3. Run disposable WASM browser and Node experiments for each conversion direction. Detect unsupported entities and versions; avoid trusting self-round-trip alone. Compare with independent ezdxf or other independent reader and independent CAD application for DWG output.
-4. Establish domain-appropriate tolerances with owner before making CNC-grade fidelity claims. Compare physical scale, bounds, topology, layers, geometry/curves, units and machining-relevant entities. Explicitly report semantic loss, not just entity counts.
-5. Record actual measured time, peak memory where measurable, engine download size and failure behavior on representative devices. Browser memory metrics may be unavailable: label proxies/unknowns. Test cancellation and malformed inputs, CSP/network isolation, no file egress.
-6. Choose engine and deployment target based on evidence; if DWG writing fails, retain as experimental or omit. If LibreDWG cannot be safely hardened, choose a different engine or defer DWG. No fallback to hosted conversion without owner approval.
+- Resolve planar P0 compatibility and silent-loss regressions, then run independent CAD application and geometry checks. Maintain explicit version/unit/entity scopes and loss warnings.
+- Resolve native class/status/spline and resource/security blockers; compare only the screened candidate under authorised controlled conditions. Retain fail-closed status and independent DWG decoder/application gates. Do not promote unverified routes.
+- Use authorised synthetic/reference fixtures with documented rights; verify independent geometry, topology, scale, units, layers, hidden content and relationships. Establish manufacturing tolerances with owner before CNC claims.
+- Qualify pinned builds/licences, actual resource/CPU/memory limits, cancellation, malformed inputs, strict CSP/no-egress, browser/runtime coverage and integrated mandatory CI. Label unavailable metrics and evidence. Choose or defer engines on evidence, never silently substitute hosted conversion.
+- Task order, exact baselines and exclusive ownership are maintained only in the register; do not reproduce assignment prompts here.
 
 ## Maturity and promotion policy
 

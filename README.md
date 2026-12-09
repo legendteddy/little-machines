@@ -13,8 +13,8 @@ The first application is a professional file converter, with CAD interchange as 
 - [Project charter and requirements](docs/PROJECT.md) — authoritative product baseline.
 - [Architecture and agent integration](docs/ARCHITECTURE.md) — approved boundaries and provisional technology choices.
 - [Milestones and acceptance gates](docs/ROADMAP.md) — current work and verification criteria.
-- [Feasibility and risk register](docs/FEASIBILITY.md) — evidence, candidates and unresolved issues.
-- [Implementation handover](docs/IMPLEMENTATION-HANDOVER.md) for the current CAD Lab milestone.
+- [Feasibility and risk register](docs/FEASIBILITY.md) — risks and candidate constraints.
+- [CAD evidence index](docs/IMPLEMENTATION-HANDOVER.md) — task reports and immutable historical evidence.
 - [Agent instructions](AGENTS.md) — contribution and execution rules.
 - [Capability manifest](capabilities.json) — current availability, not a marketing list.
 
