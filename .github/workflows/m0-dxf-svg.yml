@@ -1,7 +1,7 @@
 name: M0 DXF SVG browser qualification
 on:
   push:
-    branches: ['lab/m0-wasm-probe', 'lab/cad-foundation']
+    branches: ['lab/m0-wasm-probe', 'lab/cad-foundation', 'lab/cad-qualification']
     paths:
       - 'experiments/dxf-svg/**'
       - '.github/workflows/m0-dxf-svg.yml'

@@ -1,0 +1,128 @@
+name: CAD qualification native current pin
+on:
+  push:
+    branches: ['agents/cad-q06-integration-ci', 'lab/cad-qualification']
+    paths:
+      - '.github/workflows/cad-native-qualification.yml'
+      - 'experiments/cad/**'
+      - 'experiments/qa/ci-q06/**'
+      - 'experiments/qa/cad-q05/**'
+      - 'experiments/independent-cad/**'
+      - 'experiments/hardened-cad/**'
+      - '!**/*.md'
+permissions:
+  contents: read
+concurrency:
+  group: cad-native-serial
+  cancel-in-progress: false
+jobs:
+  hardened:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: experiments/hardened-cad
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Prepare toolchain
+        run: |
+          node --version
+          npm --version
+          python3 --version
+          git --version
+          cmake --version
+          command -v autoreconf
+          command -v automake
+          command -v libtoolize
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          .venv/bin/pip freeze
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          npm ls --all
+          ./node_modules/.bin/playwright install chromium
+      - name: Compile narrow C interface with dynamic execution disabled
+        id: control
+        run: timeout 540s bash build.sh
+      - name: Fetch pinned public reference
+        run: |
+          curl -fsSL --max-time 30 -o source.dwg https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data/2000/Line.dwg
+          test "$(git hash-object source.dwg)" = 72d554dad8d64089e37355bba2d1f63575ac7c52
+      - name: Node and strict CSP browser checks
+        run: |
+          timeout 45s node probe.mjs source.dwg node.dxf
+          .venv/bin/python ../cad/validate_line.py node.dxf
+          timeout 90s node browser.mjs source.dwg browser.dxf
+          .venv/bin/python ../cad/validate_line.py browser.dxf
+      - name: Fetch complex paired reference files
+        run: |
+          base=https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data
+          mkdir -p pairs
+          curl -fsSL --max-time 30 "$base/example_2000.dwg" -o pairs/example_2000.dwg
+          curl -fsSL --max-time 30 "$base/example_2000.dxf" -o pairs/example_2000.dxf
+          test "$(git hash-object pairs/example_2000.dwg)" = 81d301de34b1d155edbfc8806c15eca4ac53c354
+          test "$(git hash-object pairs/example_2000.dxf)" = 70a2c625227cae86ab28254f0754538a7259cb16
+          curl -fsSL --max-time 30 "$base/example_2013.dwg" -o pairs/example_2013.dwg
+          curl -fsSL --max-time 30 "$base/example_2013.dxf" -o pairs/example_2013.dxf
+          test "$(git hash-object pairs/example_2013.dwg)" = c59dee0d9551502508d03dcd7026a4d1e9ea520f
+          test "$(git hash-object pairs/example_2013.dxf)" = e8c0f7254b02c3e036d6ceacbbbfaa60b9d06563
+          curl -fsSL --max-time 30 "$base/example_2018.dwg" -o pairs/example_2018.dwg
+          curl -fsSL --max-time 30 "$base/example_2018.dxf" -o pairs/example_2018.dxf
+          test "$(git hash-object pairs/example_2018.dwg)" = 8950658a3a8a03ab6e9d0f9ea84f525f17e01c35
+          test "$(git hash-object pairs/example_2018.dxf)" = 589fbe42143b6d3e6796c9fc389c521f5d346ad2
+      - name: Independently check source fixture and require Node reverse regression to pass
+        run: |
+          .venv/bin/python reverse-fixture.py generate reverse-source.dxf
+          .venv/bin/python reverse-fixture.py generate reverse-r2013.dxf R2013
+          .venv/bin/python reverse-fixture.py check reverse-source.dxf
+          timeout 75s node reverse-probe.mjs reverse-source.dxf reverse-output.dwg reverse-roundtrip.dxf
+          .venv/bin/python reverse-fixture.py check reverse-roundtrip.dxf
+      - name: Strict CSP browser forward and reverse runtime regressions
+        id: runtime
+        run: |
+          timeout 210s node runtime-probe.mjs
+          .venv/bin/python ../cad/validate_line.py recovered.dxf
+          .venv/bin/python reverse-fixture.py check reverse-browser.dxf
+      - name: Build pinned distinct decoder
+        id: decoder
+        if: ${{ !cancelled() && steps.control.outcome == 'success' }}
+        run: |
+          git init -q libdxfrw
+          git -C libdxfrw remote add origin https://github.com/LibreCAD/libdxfrw.git
+          git -C libdxfrw fetch --depth=1 origin d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          git -C libdxfrw checkout --detach FETCH_HEAD
+          test "$(git -C libdxfrw rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          cmake -S libdxfrw -B decoder -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
+          timeout 300s cmake --build decoder -j2
+      - name: Mandatory independent decoder of exact browser DWG
+        if: ${{ !cancelled() && steps.runtime.outcome == 'success' && steps.decoder.outcome == 'success' }}
+        run: |
+          timeout 45s decoder/dwg2dxf/dwg2dxf reverse-browser.dwg -o reverse-independent.dxf
+          test -s reverse-independent.dxf
+          sha256sum reverse-source.dxf reverse-browser.dwg reverse-independent.dxf decoder/dwg2dxf/dwg2dxf
+          .venv/bin/python reverse-fixture.py check reverse-independent.dxf independent-libdxfrw
+      - name: Mandatory four independent reverse profile checks
+        if: ${{ !cancelled() && steps.control.outcome == 'success' && steps.decoder.outcome == 'success' }}
+        run: |
+          timeout 360s .venv/bin/python ../qa/ci-q06/reverse-gate.py build/engine.mjs decoder/dwg2dxf/dwg2dxf libdxfrw ../../.local/native-q05
+      - name: Exact Q02 original control and instrumented trace builds (serial)
+        if: ${{ !cancelled() && steps.control.outcome == 'success' }}
+        run: |
+          bash ../qa/ci-q06/fetch-trace-inputs.sh
+          .venv/bin/python qa-q02/trace-source.test.py
+          .venv/bin/python qa-q02/prepare-trace.py prepare
+          control=qa-q02/local/baseline-build
+          trace=qa-q02/local/trace-build
+          if cmp build.sh "$control/build.sh" && cmp convert.c "$control/convert.c"; then
+            mkdir "$control/build"
+            cp build/engine.mjs build/engine.wasm "$control/build/"
+            echo 'Control compiled above using byte-identical original bridge/build recipe'
+          else
+            timeout 540s bash "$control/build.sh"
+          fi
+          sha256sum "$control/build/"engine.{mjs,wasm}
+          timeout 540s bash "$trace/build.sh"
+          sha256sum "$trace/build/"engine.{mjs,wasm}
+          .venv/bin/python ../qa/ci-q06/trace-gate.py "$control" "$trace"
