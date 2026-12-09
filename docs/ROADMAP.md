@@ -24,6 +24,15 @@ M2 includes basic agent-friendly UI and machine-readable discovery. Do not publi
 5. Record actual measured time, peak memory where measurable, engine download size and failure behavior on representative devices. Browser memory metrics may be unavailable: label proxies/unknowns. Test cancellation and malformed inputs, CSP/network isolation, no file egress.
 6. Choose engine and deployment target based on evidence; if DWG writing fails, retain as experimental or omit. If LibreDWG cannot be safely hardened, choose a different engine or defer DWG. No fallback to hosted conversion without owner approval.
 
+## Maturity and promotion policy
+
+- Lab: bounded technical exploration; no production reliability claims. Public exposure is optional and requires applicable safety, privacy, licence and deployment approval.
+- Preview: working functionality tested within a documented scope; disclose material limitations and unverified behavior before execution.
+- Stable: independently validated against documented, version-specific acceptance criteria and all applicable release gates. Not a guarantee for arbitrary inputs.
+- Archived: no longer actively maintained; state support/security implications and disable unsafe capabilities.
+
+Apply maturity separately to applications and operation/version/runtime combinations. A stable application may contain explicitly separated experimental operations. Capability discovery exposes actual availability and maturity; Smart Mode must never silently route through experimental operations. Promotion requires recorded test evidence and review; regressions may trigger demotion or withdrawal. Showcase stable applications by default; a future Lab section may expose approved experiments. No public deployment is authorised merely by this classification.
+
 ## Release gates
 
 - Reproducible builds, pinned dependencies, source/notices and licence review.

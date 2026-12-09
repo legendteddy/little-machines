@@ -42,6 +42,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 
 23. Proactively discover underserved professional problems across industries, investigate existing alternatives, assess unmet needs, local-processing feasibility, verifiable value and sustainable maintenance, and propose specialist applications for owner approval. No application enters development merely because it was suggested. Discovery is bounded to authorised work, not a recurring monitoring task.
 
+24. Risk-based release maturity at application and capability level: Lab, Preview, Stable and Archived. Public experimental access is optional, explicitly labelled and subject to security, privacy, licensing and deployment approval. Stable status requires documented independent validation. Experimental capabilities must not be silently selected by Smart Mode.
+
 ## Application admission test
 
 Real problem and identifiable users; meaningful advantage; domain-informed UX; local feasibility; licence/security review; demonstrable quality; maintainability; interoperable interfaces. Do not build a new app solely because technology exists.
