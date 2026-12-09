@@ -25,6 +25,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 8. Strategic coverage: demand, feasibility, reliability, professional value. No unsupported claims.
 9. Online-only website; no PWA or persistent workspace.
 10. Website, Agent Skills, local MCP, CLI, SDK, reviewed plugin system; machine-readable discovery. Evaluate WebMCP separately.
+
+   Owner clarification (2026-12-09): do not pursue ChatGPT/Claude public plugin packaging, platform eligibility or directory submissions. The standalone website remains the core product. Existing platform-neutral local MCP, Agent Skills, CLI, SDK, discovery and reviewed extensibility plans remain in scope under their original gates; these do not require public AI-platform plugin listings. Revisit public plugin distribution only if the owner explicitly reopens it.
 11. Free public/open-source model, optional donations, sponsorship and paid support, no ads or user-data monetisation.
 12. Adaptive security: least privilege, parser isolation, network restrictions, resource budgets, reviewed dependencies.
 13. Continuous QA: independent validators, golden fixtures, round trips where meaningful, differential tests, fuzzing, benchmarks, browser/runtime coverage and release gates.

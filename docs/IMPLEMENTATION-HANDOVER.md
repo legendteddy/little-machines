@@ -1,10 +1,10 @@
 # Little Machines implementation handover
 
-Assess this milestone as Lead Architect, Project Coordinator and Quality Reviewer. The implementation is on [lab/cad-foundation](https://github.com/legendteddy/little-machines/tree/lab/cad-foundation) in [legendteddy/little-machines](https://github.com/legendteddy/little-machines). The latest implementation commit is [f11ed3b82bd13ec56d8dd110a168d5884ca33ca7](https://github.com/legendteddy/little-machines/commit/f11ed3b82bd13ec56d8dd110a168d5884ca33ca7). A documentation-only commit follows it.
+Assess this milestone as Lead Architect, Project Coordinator and Quality Reviewer. The implementation is on [lab/cad-foundation](https://github.com/legendteddy/little-machines/tree/lab/cad-foundation) in [legendteddy/little-machines](https://github.com/legendteddy/little-machines). The latest implementation commit is [f11ed3b82bd13ec56d8dd110a168d5884ca33ca7](https://github.com/legendteddy/little-machines/commit/f11ed3b82bd13ec56d8dd110a168d5884ca33ca7). Later commits record the evidence and incorporate current main project policy.
 
 **Starting state.** Main was at acc0b0074358e6b5de0b45163103bf4fd1471482 and the prior Lab at e6723d3fee7db59cee467a3646c853d0ca95ece0. The Lab had a strict-CSP DWG forward conversion of a simple fixture, restricted DXF/SVG converters, a single-file UI and an R2000 reverse bridge with same-engine readback. The two requested starting runs passed. [Original R2000 run](https://github.com/legendteddy/little-machines/actions/runs/48235973003) · [original UI run](https://github.com/legendteddy/little-machines/actions/runs/48235839167)
 
-**Ending state.** M0 now has a working single-file and batch CAD interface for the two Lab DXF/SVG routes, a wider diagnostic fidelity gate, and independent readback evidence for one browser-generated R2000 fixture. All 27 product decisions, the GPL-3.0 repository licence and the empty production operation manifest remain in place. Only the isolated Lab branch was pushed.
+**Ending state.** M0 now has a working single-file and batch CAD interface for the two Lab DXF/SVG routes, a wider diagnostic fidelity gate, and independent readback evidence for one browser-generated R2000 fixture. All 27 product decisions, the GPL-3.0 repository licence and the empty production operation manifest remain in place. Only the isolated Lab branch was pushed. Main advanced to cbd92460f1d6d1429cefb455749db20f9c19a68d during this work. Its owner clarifications scope Codex to this assignment and exclude public AI-platform plugin distribution while preserving the approved local interfaces.
 
 ## Implemented and verified in the tested scope
 
@@ -34,6 +34,8 @@ The current revision and size guards, previews and diagnostic comparisons are im
 | SVG to DXF | Ten geometry and twenty rejection cases passed in Node and offline Chromium, alongside two limited geometry round trips. [Reverse Actions](https://github.com/legendteddy/little-machines/actions/runs/48238089745) |
 | Independent gate | Seven local Python tests. Public complex companions reported unchecked model, paper or block content. Full object graphs, plot settings, transformed-world geometry equivalence and independent CAD application imports remain unverified. |
 | Resource controls | Oversized-input rejection, queue count, simulated timeout, cancel/retry and successful native heap observations were exercised. Adversarial exhaustion at the WASM maximum, peak browser memory, concurrency across tabs and representative mobile devices remain unverified. |
+
+The documentation-only push triggered automatic native and UI reruns under the existing path filters. They were cancelled as redundant after verifying the corresponding implementation runs. The subsequent main policy merge changes no CAD implementation or test files. [Native docs rerun](https://github.com/legendteddy/little-machines/actions/runs/48239224434) · [UI docs rerun](https://github.com/legendteddy/little-machines/actions/runs/48239224439)
 
 ## Architecture, security and licence
 
