@@ -10,6 +10,7 @@ git init -q "$sdk"
 git -C "$sdk" remote add origin https://github.com/emscripten-core/emsdk.git
 git -C "$sdk" fetch --depth=1 origin d223ae73c6998296e3ab27cf81dc2c9fd383de
 git -C "$sdk" checkout --detach FETCH_HEAD
+test "$(git -C "$sdk" rev-parse HEAD)" = d223ae73c6998296e3ab27cf81dc2c2c9fd383de
 "$sdk/emsdk" install 6.0.0
 "$sdk/emsdk" activate 6.0.0
 set +u
