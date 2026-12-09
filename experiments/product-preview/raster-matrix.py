@@ -218,7 +218,6 @@ def run(origin, flavor, photo, output):
                 assert z.read(file)==save(f".job:nth-child({idx+1}) .job-download","individual")
                 if idx==0:pixels(z.read(file), "webp" if "webp" in encoders else "jpeg",img.size)
                 else:assert b"<svg" in z.read(file)
-        page.locator("#expand-view").count()  # Drawing details are selected explicitly below.
         rows.nth(1).locator(".inspect").click()
         page.locator("#expand-view").focus()
         page.keyboard.press("Enter")
@@ -238,7 +237,7 @@ def run(origin, flavor, photo, output):
         q("(qa.cancelAfterTransfer=true)")
         page.locator("#convert").click()
         expect(page.locator(".job")).to_have_attribute("data-state","cancelled",timeout=10000)
-        assert q("[qa.active,qa.started,qa.urls.size]")==[0,1,1]
+        assert q("[qa.active,qa.started,qa.urls.size]")==[0,1,2]  # One source and one failure record, no result.
         expect(page.locator("#download")).to_be_hidden()
         page.locator(".retry").click()
         expect(page.locator(".job")).to_have_attribute("data-state","done",timeout=20000)
@@ -263,6 +262,14 @@ def run(origin, flavor, photo, output):
         expect(page.locator("#raster-height")).to_have_value("1")
         convert("jpeg",(512,1))
         page.goto(base)
+        noise_jpeg=encode(Image.fromarray(np.random.default_rng(19).integers(0,256,(2300,3800,3),dtype=np.uint8)),"JPEG",quality=74)
+        assert len(noise_jpeg)<8*1024**2
+        upload(noise_jpeg,"bounded-input-wide-output.jpg");target("png")
+        page.locator("#convert").click()
+        expect(page.locator(".job-status")).to_contain_text("Output exceeds 8 MiB",timeout=20000)
+        expect(page.locator("#download")).to_be_hidden()
+        page.locator(".remove").click()
+        assert q("[qa.active,qa.urls.size]")==[0,0]
         header=bytearray(rgba)
         header[16:20]=struct.pack(">I",4097)
         header[29:33]=struct.pack(">I",zlib.crc32(header[12:29]))
