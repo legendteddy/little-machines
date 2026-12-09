@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise the actual assembled static site, not a separate UI prototype."""
 import argparse
+import base64
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -14,7 +15,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
 
-def main(root):
+def main(root, screenshots=None, visual_only=False):
     requests=[]
     errors=[]
     tamper_asset=False
@@ -68,6 +69,13 @@ def main(root):
             ctx.route("**/*",route)
             page=ctx.new_page()
             page.on("pageerror",lambda error:errors.append(str(error)))
+            def capture(name):
+                if screenshots is None:return
+                screenshots.mkdir(parents=True,exist_ok=True)
+                page.screenshot(path=str(screenshots/(name+".png")),full_page=True,animations="disabled")
+                if name in ("desktop-result","mobile-result","desktop-empty"):
+                    jpeg=page.screenshot(type="jpeg",quality=45,animations="disabled",scale="css")
+                    print("VISUAL_JPEG "+name+" "+base64.b64encode(jpeg).decode("ascii"),flush=True)
             page.goto(origin+"/")
             expect(page.get_by_role("link",name="Open CAD Converter")).to_be_visible()
             assert not any("wasm" in r or "acadrust" in r for r in requests)
@@ -75,8 +83,13 @@ def main(root):
             expect(page.get_by_role("heading",name="CAD Converter")).to_be_visible()
             expect(page.locator("html")).to_have_attribute("data-ready","true")
             expect(page.locator("#source")).to_be_enabled()
+            capture("desktop-empty")
             doc=ezdxf.new("R2000");doc.units=4
-            doc.modelspace().add_line((0,0),(120,80));doc.modelspace().add_circle((40,30),10)
+            m=doc.modelspace()
+            m.add_lwpolyline([(0,0),(120,0),(120,62),(106,62),(106,80),(0,80)],close=True)
+            m.add_circle((22,22),5)
+            m.add_circle((90,22),5)
+            m.add_circle((22,58),5)
             src=Path(temp)/"fixture.dxf";doc.saveas(src);raw=src.read_bytes()
             page.evaluate("""bytes=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],'drawing.dxf'));document.querySelector('#drop-zone').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}""",list(raw))
             expect(page.locator(".job-status")).to_contain_text("DXF detected")
@@ -87,6 +100,17 @@ def main(root):
             expect(page.locator("#preview")).to_be_visible()
             page.locator("#preview").evaluate("(img)=>img.decode()")
             assert not any(r.endswith(".wasm") for r in requests),requests
+            capture("desktop-result")
+            for name,width,height in (("tablet",768,1024),("mobile",390,844)):
+                page.set_viewport_size({"width":width,"height":height})
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),name
+                capture(name+"-result")
+            page.set_viewport_size({"width":1280,"height":900})
+            if visual_only:
+                assert not blocked and not errors,(blocked,errors)
+                print("VISUAL baseline: desktop, tablet and mobile actual planar result")
+                browser.close()
+                return
             page.locator("#zoom").select_option("200")
             expect(page.locator("#drawing")).to_have_attribute("data-zoom","200")
             page.locator(".target").select_option("dxf-binary")
@@ -97,7 +121,7 @@ def main(root):
             assert dest.read_bytes().startswith(b"AutoCAD Binary DXF")
             parsed=ezdxf.readfile(dest)
             audit=parsed.audit()
-            assert not audit.errors and not audit.fixes and len(parsed.modelspace())==2
+            assert not audit.errors and not audit.fixes and len(parsed.modelspace())==4
             assert [r for r in requests if r.endswith(".wasm")]==["/cad-reuse/dist/craft_bg.wasm"],requests
             assert not any("acadrust" in r or "-bytes.mjs" in r for r in requests),requests
             # The real page is network-denied, not merely offline in the test.
@@ -126,4 +150,8 @@ def main(root):
         raise
     finally:server.shutdown();server.server_close()
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("site",type=Path);main(p.parse_args().site.resolve())
+    p=argparse.ArgumentParser()
+    p.add_argument("site",type=Path)
+    p.add_argument("--screenshots",type=Path)
+    p.add_argument("--visual-only",action="store_true")
+    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.visual_only)
