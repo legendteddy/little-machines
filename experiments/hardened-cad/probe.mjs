@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import createModule from './build/engine.mjs';
+const input=readFileSync(process.argv[2]);
+const mod=await createModule();
+mod.FS.writeFile('/input.dwg',input);
+const status=mod._lm_dwg_to_dxf();
+console.log(JSON.stringify({phase:'hardened-node',status}));
+assert.equal(status,0,'Nonzero engine result; reject output');
+const output=mod.FS.readFile('/output.dxf');
+assert(output.length>0);
+writeFileSync(process.argv[3],output,{flag:'wx'});

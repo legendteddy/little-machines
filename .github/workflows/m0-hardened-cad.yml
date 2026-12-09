@@ -1,0 +1,41 @@
+name: M0 hardened CAD source build
+on:
+  push:
+    branches: ['lab/m0-wasm-probe']
+    paths:
+      - '.github/workflows/m0-hardened-cad.yml'
+      - 'experiments/hardened-cad/**'
+permissions:
+  contents: read
+jobs:
+  hardened:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: experiments/hardened-cad
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Prepare toolchain
+        run: |
+          command -v autoreconf
+          command -v automake
+          command -v libtoolize
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.51.1
+          ./node_modules/.bin/playwright install chromium
+      - name: Compile narrow C interface with dynamic execution disabled
+        run: timeout 540s bash build.sh
+      - name: Fetch pinned public reference
+        run: |
+          curl -fsSL --max-time 30 -o source.dwg https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data/2000/Line.dwg
+          test "$(git hash-object source.dwg)" = 72d554dad8d64089e37355bba2d1f63575ac7c52
+      - name: Node and strict CSP browser checks
+        run: |
+          timeout 45s node probe.mjs source.dwg node.dxf
+          .venv/bin/python ../cad/validate_line.py node.dxf
+          timeout 90s node browser.mjs source.dwg browser.dxf
+          .venv/bin/python ../cad/validate_line.py browser.dxf

@@ -1,0 +1,5 @@
+# Hardened narrow conversion bridge (M0)
+
+Candidate, not production code. Pinned LibreDWG wrapper source 014fa3d19e0f0728400d27820d2322d057322050; Emscripten 6.0.0, pinned emsdk d223ae73c6998296e3ab27cf81dc2c9fd383de (compiler version matches upstream WASM workflow). Narrow C bridge uses a fixed in-memory input/output pair, rejects nonzero read/write results, uses no Embind, and sets DYNAMIC_EXECUTION=0. Initial linear-memory and stack settings are kept as upstream for comparison. No unsafe-eval on browser worker/page. Independent ezdxf simple-line validator unchanged; browser goes offline after initialization. No actual independent DWG reader or spline reconstruction fix yet.
+
+One bounded branch-specific CI build, no release, no package upload, no private files or ongoing schedule. Build may exceed the 540-second compile budget; inspect actual logs. Do not mark this experiment passed until both Node and strict-CSP browser checks and independent validation complete. Review exact dependencies, build source, licence and vulnerabilities before distribution. Do not infer broad safety from CSP alone.
