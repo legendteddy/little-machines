@@ -18,8 +18,8 @@ const MIME = Object.freeze({svg:'image/svg+xml',dxf:'application/dxf',json:'appl
 const {adapter,worker,ui}=ADAPTER_BUILD;
 const svgValidator = 'git-blob:6dc454f8fb600b12727025389e7baeb2eef745dd';
 const inspector = 'git-blob:9a009ad7dc92ff12112d119923a6e2d8fc8f22b8';
-const forward = 'git-blob:19f765501b57b32ecec4071dbe1f83c1015554df';
-const reverse = 'git-blob:841c7b88e4af362af38ec5e40e69abd5a42df882';
+const forward = 'git-blob:94a28bfbe08909ef575823cf08a3f053460ceeeb';
+const reverse = 'git-blob:5b564c5ca2c045aefe36dba4be0a610c7ded14bf';
 const resources = Object.freeze({inputBytes:INPUT_LIMIT,outputBytes:OUTPUT_LIMIT,previewBytes:OUTPUT_LIMIT,
   browserDeadlineMs:TIMEOUT_MS,entities:10000,workerConcurrency:1,
   cancellation:'browser terminates disposable worker; Node synchronous parser is not preemptible'});
@@ -27,7 +27,7 @@ const runtime = Object.freeze(['browser-worker','node']);
 const defs = [
   {id:'dxf-svg',input:'dxf',target:'svg',engine:'dxf-svg-lab@1',build:{engine:forward,validator:svgValidator,adapter,worker,ui},
    acceptedVersions:VERSIONS,units:['mm','in'],loss:'lossy',
-   scope:'ASCII DXF R2000-R2018 listed revisions, mm/in, planar lines, circles, arcs and lightweight polylines.',
+   scope:'ASCII DXF R2000-R2018 listed revisions, mm/in, planar model-space lines, circles, arcs and lightweight polylines; consistent layout ownership and empty paper space required; block definitions unsupported.',
    warning:'Exports a centreline drawing. Layers, styling, metadata and CAD editability are lost.',run:dxfToSvg},
   {id:'svg-dxf',input:'svg',target:'dxf',engine:'svg-dxf-lab@2',build:{engine:reverse,readback:forward,validator:svgValidator,inspector,adapter,worker,ui},
    acceptedVersions:['restricted-svg-xml-subset-v2'],units:['mm','in'],outputVersion:'AC1015',loss:'reconstructive',
@@ -69,6 +69,8 @@ const messages={
   ASCII_ONLY:'This operation requires an ASCII file',
   UNITS_UNSUPPORTED:'DXF must declare millimetres or inches',
   PHYSICAL_UNITS_REQUIRED:'SVG must specify physical width and height in millimetres or inches',
+  LAYOUT_STRUCTURE:'The drawing has missing, inconsistent or ambiguous block/layout ownership',
+  BLOCK_STRUCTURE_UNSUPPORTED:'Block definitions or model-space block content are outside this Lab route',
   PAPER_SPACE:'Drawings with paper-space geometry are outside this Lab route',
   LAYER_VISIBILITY_UNSUPPORTED:'The drawing contains hidden geometry or an undefined layer',
   NONPLANAR_ENTITY:'Only geometry in the XY plane is supported',

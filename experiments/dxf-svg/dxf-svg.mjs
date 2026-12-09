@@ -23,6 +23,146 @@ function records(pairs) {
   }
   return result;
 }
+// Layout ownership is part of the geometry scope, not disposable metadata.
+// Ignore 330 references inside 102 control groups (e.g. persistent reactors).
+function outsideControl(fields) {
+  const result=[];let depth=0;
+  for(const pair of fields){
+    if(pair[0]===102&&pair[1].startsWith('{')){depth++;continue;}
+    if(pair[0]===102&&pair[1]==='}'){if(!depth)fail('LAYOUT_STRUCTURE');depth--;continue;}
+    if(!depth)result.push(pair);
+  }
+  if(depth)fail('LAYOUT_STRUCTURE');
+  return result;
+}
+function handle(value) {
+  if(!/^[0-9a-fA-F]{1,16}$/.test(value??''))fail('LAYOUT_STRUCTURE');
+  return value.toUpperCase().replace(/^0+(?=.)/,'');
+}
+// Only common record headers contain entity handles; arbitrary XRECORD
+// metadata may use group 5 or 102 for its own payload.
+function commonFields(fields){
+  const i=fields.findIndex(([k])=>k===100);
+  return outsideControl(i<0?fields:fields.slice(0,i));
+}
+const layoutName=name=>name.toUpperCase();
+function spaceKind(name){
+  name=layoutName(name);
+  if(name==='*MODEL_SPACE')return 'model';
+  if(/^\*PAPER_SPACE\d*$/.test(name))return 'paper';
+  return null;
+}
+function dictionaryEntries(fields){
+  const entries=new Map();
+  for(let i=0;i<fields.length;i++){
+    if(fields[i][0]!==3)continue;
+    const key=layoutName(fields[i][1]),next=fields[++i];
+    if(!key||entries.has(key)||![350,360].includes(next?.[0]))fail('LAYOUT_STRUCTURE');
+    entries.set(key,handle(next[1]));
+  }
+  return entries;
+}
+function checkSpaces(sections,entities){
+  // An unsupported top-level entity should still identify its actual type.
+  for(const {type,fields} of entities){
+    if(num(fields,67,0)!==0||layoutName(one(fields,410,'Model'))!=='MODEL')fail('PAPER_SPACE');
+    if(!['LINE','CIRCLE','ARC','LWPOLYLINE'].includes(type))fail('UNSUPPORTED_ENTITY:'+type);
+  }
+  const tables=records(sections.get('TABLES')??[]);
+  const objects=records(sections.get('OBJECTS')??[]);
+  const blocks=records(sections.get('BLOCKS')??[]);
+  let table=null;
+  const blockRecords=[];
+  for(const r of tables){
+    if(r.type==='TABLE'){
+      if(table!==null)fail('LAYOUT_STRUCTURE');
+      table=one(r.fields,2);
+    }else if(r.type==='ENDTAB'){
+      if(table===null)fail('LAYOUT_STRUCTURE');
+      table=null;
+    }else{
+      if(table===null||r.type!==table)fail('LAYOUT_STRUCTURE');
+      if(table==='BLOCK_RECORD')blockRecords.push(r);
+    }
+  }
+  if(table!==null)fail('LAYOUT_STRUCTURE');
+  const layouts=objects.filter(r=>r.type==='LAYOUT');
+  // Do not infer model space from a missing or partially described layout graph.
+  if(!blockRecords.length||!layouts.length||!blocks.length)fail('LAYOUT_STRUCTURE');
+  const blockTables=tables.filter(r=>r.type==='TABLE'&&one(r.fields,2)==='BLOCK_RECORD');
+  if(blockTables.length!==1)fail('LAYOUT_STRUCTURE');
+  const tableHandle=handle(one(outsideControl(blockTables[0].fields),5));
+  const allHandles=new Set();
+  for(const r of [...tables,...blocks,...entities,...objects]){
+    const fields=commonFields(r.fields);
+    const id=one(fields,r.type==='DIMSTYLE'?105:5,'');
+    if(id){
+      const h=handle(id);
+      if(h==='0'||allHandles.has(h))fail('LAYOUT_STRUCTURE');
+      allHandles.add(h);
+    }
+  }
+  const byHandle=new Map(),byName=new Map();
+  for(const r of blockRecords){
+    const f=outsideControl(r.fields),id=handle(one(f,5)),name=layoutName(one(f,2)),kind=spaceKind(name);
+    if(!kind)fail('BLOCK_STRUCTURE_UNSUPPORTED');
+    if(byName.has(name)||handle(one(f,330))!==tableHandle)fail('LAYOUT_STRUCTURE');
+    const layout=handle(one(f,340));
+    byHandle.set(id,{id,name,kind,layout});byName.set(name,id);
+  }
+  const model=byName.get('*MODEL_SPACE');
+  if(!model||!byName.has('*PAPER_SPACE'))fail('LAYOUT_STRUCTURE');
+  // All layout blocks must be empty: active geometry is in ENTITIES, inactive
+  // paper-space geometry is commonly serialized inside its named BLOCK.
+  const seenBlocks=new Set();let current=null;
+  for(const r of blocks){
+    const f=outsideControl(r.fields);
+    if(r.type==='BLOCK'){
+      if(current)fail('LAYOUT_STRUCTURE');
+      const id=handle(one(f,330)),b=byHandle.get(id);
+      const name=layoutName(one(f,2));
+      if(!spaceKind(name))fail('BLOCK_STRUCTURE_UNSUPPORTED');
+      if(!b||b.name!==name||layoutName(one(f,3))!==name||seenBlocks.has(id)||
+        num(f,70,0)!==0||one(f,1,'')!==''||[10,20,30].some(k=>num(f,k,0)!==0))fail('LAYOUT_STRUCTURE');
+      handle(one(f,5));seenBlocks.add(id);current=b;
+    }else if(r.type==='ENDBLK'){
+      if(!current||handle(one(f,330))!==current.id)fail('LAYOUT_STRUCTURE');
+      handle(one(f,5));current=null;
+    }else{
+      if(!current)fail('LAYOUT_STRUCTURE');
+      fail(current.kind==='paper'?'PAPER_SPACE':'BLOCK_STRUCTURE_UNSUPPORTED');
+    }
+  }
+  if(current||seenBlocks.size!==byHandle.size)fail('LAYOUT_STRUCTURE');
+  // Resolve the named-object dictionary's ACAD_LAYOUT link, then require
+  // one-to-one block record <-> LAYOUT <-> dictionary name relationships.
+  const dictionaries=objects.filter(r=>r.type==='DICTIONARY').map(r=>outsideControl(r.fields));
+  const roots=dictionaries.filter(f=>handle(one(f,330))==='0');
+  if(roots.length!==1)fail('LAYOUT_STRUCTURE');
+  const rootId=handle(one(roots[0],5)),dictId=dictionaryEntries(roots[0]).get('ACAD_LAYOUT');
+  const dict=dictionaries.find(f=>handle(one(f,5))===dictId);
+  if(!dict||handle(one(dict,330))!==rootId)fail('LAYOUT_STRUCTURE');
+  const entries=dictionaryEntries(dict),seenLayouts=new Set(),seenNames=new Set();
+  for(const r of layouts){
+    const f=outsideControl(r.fields),id=handle(one(f,5));
+    const index=f.findIndex(([k,v])=>k===100&&v==='AcDbLayout');
+    if(index<0||f.slice(index+1).some(([k])=>k===100))fail('LAYOUT_STRUCTURE');
+    const body=f.slice(index+1),name=layoutName(one(body,1)),owner=handle(one(body,330));
+    const b=byHandle.get(owner);
+    if(!b||b.layout!==id||seenLayouts.has(owner)||seenNames.has(name)||
+      handle(one(f.slice(0,index),330))!==dictId||entries.get(name)!==id||
+      (name==='MODEL')!==(b.kind==='model'))fail('LAYOUT_STRUCTURE');
+    seenLayouts.add(owner);seenNames.add(name);
+  }
+  if(seenLayouts.size!==byHandle.size||entries.size!==seenLayouts.size)fail('LAYOUT_STRUCTURE');
+  for(const {fields} of entities){
+    const f=outsideControl(fields);
+    handle(one(f,5));
+    const owner=handle(one(f,330));
+    if(byHandle.get(owner)?.kind==='paper')fail('PAPER_SPACE');
+    if(owner!==model)fail('LAYOUT_STRUCTURE');
+  }
+}
 export function dxfToSvg(input, {readback = false} = {}) {
   if (!(input instanceof Uint8Array) || !input.length || input.length > (readback ? 4 * LIMIT : LIMIT)) fail('INPUT_SIZE');
   if (input.some(b => b === 0 || b > 127)) fail('ASCII_ONLY');
@@ -62,13 +202,13 @@ export function dxfToSvg(input, {readback = false} = {}) {
   }
   const entities=records(sections.get('ENTITIES')??[]);
   if(!entities.length || entities.length>10000)fail('ENTITY_LIMIT');
+  checkSpaces(sections,entities);
   const elements=[], counts={};
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
   const bound=(x,y)=>{minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y);};
   const p=(x,y)=>`${x} ${-y}`;
   for(const {type,fields:f} of entities){
     if(!['LINE','CIRCLE','ARC','LWPOLYLINE'].includes(type))fail('UNSUPPORTED_ENTITY:'+type);
-    if(num(f,67,0)!==0||one(f,410,'Model')!=='Model')fail('PAPER_SPACE');
     const layer=layers.get(one(f,8,'0'));
     if(!layer||layer.color<0||(layer.flags&3)||num(f,60,0)!==0)fail('LAYER_VISIBILITY_UNSUPPORTED');
     if(num(f,39,0)!==0||num(f,210,0)!==0||num(f,220,0)!==0||num(f,230,1)!==1)fail('NONPLANAR_ENTITY');

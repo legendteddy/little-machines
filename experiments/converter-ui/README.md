@@ -6,7 +6,7 @@ M0 Lab only. Quick Convert handles one file; CAD Workspace accepts a batch with 
 
 | Operation ID | Input profile | Output | Loss |
 | --- | --- | --- | --- |
-| dxf-svg | ASCII AC1015, AC1018, AC1021, AC1024, AC1027, AC1032; mm/in; existing narrow planar LINE, CIRCLE, ARC, LWPOLYLINE subset | Generated SVG centrelines | Lossy |
+| dxf-svg | ASCII AC1015, AC1018, AC1021, AC1024, AC1027, AC1032; mm/in; narrow planar model-space LINE, CIRCLE, ARC, LWPOLYLINE subset; consistent layout ownership and empty paper layouts required | Generated SVG centrelines | Lossy |
 | svg-dxf | Restricted ASCII XML SVG subset, explicit mm/in dimensions, uniform viewBox, line/circle/unrounded rectangle/polygon/polyline/absolute M L A Z circular paths; no arbitrary transforms or scripts | R2000 AC1015 ASCII DXF, mm, lower-left viewport coordinates | Reconstructive |
 | dxf-inspect | Bounded ASCII DXF group envelope and top-level ENTITIES records; same listed revision headers, missing revision explicitly unknown; unsupported declared revision rejects | JSON metadata (schema 1) | Extractive |
 
@@ -74,3 +74,7 @@ Use Node, Python, ezdxf==1.4.4, playwright==1.57.0 and corresponding installed b
     python roundtrip.py
 
 The integration harness starts its own loopback server with the existing strict CSP and explicit asset allowlist. It verifies local downloads, hashes, independent readback, inspection, failure records, limits, keyboard/mobile layout, cancellation/retry and simulated stale callbacks, timeout and restricted network. WebKit is not native Safari. Exact local evidence is in qa-q03/REPORT.md; existing baseline CI was not re-run on this task branch. Coordinator Q06 must include the new inspection suite and independent fixture script in its integration gate. Regenerate qa-q03/build-identity.mjs source blob IDs after changes to operations.mjs, worker.mjs or app.mjs, and update engine/validator/inspector blob IDs when those files change. Node contract tests check these against git hash-object.
+
+## CAD-Q07 compatibility correction
+
+SVG to DXF now writes complete tested R2000 standard document scaffolding and explicit model-space owners. DXF to SVG checks the block/layout ownership graph before exporting and rejects active/nonactive paper geometry and unsupported block definitions. Missing or ambiguous graph information fails closed. The unchanged independent Q05 harness and additional real AutoCAD 2027 mm/in fixtures pass; this does not upgrade overall validation from unverified or authorise release. Request/result v2 and record v3, manual Lab selection, CSP and local-only processing remain unchanged. See ../qa/cad-q07/REPORT.md for evidence and limitations.

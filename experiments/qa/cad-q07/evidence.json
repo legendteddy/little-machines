@@ -1,0 +1,378 @@
+{
+  "task": "CAD-Q07",
+  "agent": "LM-A03",
+  "baseline": "bb955d3dca65de80568960f47098bbc25f456aa7",
+  "source_blobs": {
+    "experiments/dxf-svg/dxf-svg.mjs": "94a28bfbe08909ef575823cf08a3f053460ceeeb",
+    "experiments/svg-dxf/svg-dxf.mjs": "5b564c5ca2c045aefe36dba4be0a610c7ded14bf",
+    "experiments/converter-ui/operations.mjs": "0ca242d0f20eef496a87283eafd3fa5500892f57",
+    "experiments/converter-ui/qa-q03/build-identity.mjs": "b38a3cabb40d1db248833c6422fdb81e7a1f7006"
+  },
+  "baseline_reproduction": {
+    "harness_exit": 1,
+    "acad_exit": 53,
+    "acad_log_sha256": "1aa57ea279ec5ea894391567490a87634d2ea43acc17cd6e958a4e6d1ec7a59f",
+    "generated_dxf_sha256": "faa6858426a4a1fa85c2869e28a7f533c5c374238b155efb829d55d79211ef73",
+    "generated_dxf_bytes": 556,
+    "paper_input_sha256": "5c161ca845dbc44b9644c4d639c369a6ccc881b1e152905b5083426de5e8f8f9",
+    "incorrect_svg_sha256": "4ee0068dfe543e8b876a547c545411858a7735e850101abb7f558ee278054e06"
+  },
+  "final_q05": {
+    "harness_exit": 0,
+    "svg_to_dxf": {
+      "route": "svg-dxf",
+      "schemaVersion": 3,
+      "outcome": "success",
+      "operation": "svg-dxf",
+      "operationSchemaVersion": 2,
+      "engine": "svg-dxf-lab@2",
+      "build": {
+        "engine": "git-blob:5b564c5ca2c045aefe36dba4be0a610c7ded14bf",
+        "readback": "git-blob:94a28bfbe08909ef575823cf08a3f053460ceeeb",
+        "validator": "git-blob:6dc454f8fb600b12727025389e7baeb2eef745dd",
+        "inspector": "git-blob:9a009ad7dc92ff12112d119923a6e2d8fc8f22b8",
+        "adapter": "git-blob:0ca242d0f20eef496a87283eafd3fa5500892f57",
+        "worker": "git-blob:71d288028c4ab0ddf96d91dbfcf2a932fdcf42d2",
+        "ui": "git-blob:b36c3184bfabd57ade407b286bcc5574a38a4a47"
+      },
+      "runtime": "node",
+      "maturity": "lab",
+      "loss": "reconstructive",
+      "settings": {
+        "checksum": true,
+        "target": "dxf"
+      },
+      "input": {
+        "format": "svg",
+        "bytes": 262,
+        "sha256": "713b36b5b6456e3f3418a7e83c992b3b2e0ae520e1fe4d0a7512005b4e976c0b"
+      },
+      "output": {
+        "format": "dxf",
+        "bytes": 4824,
+        "sha256": "9f24d51fabdf3dcb45ba02e00141ef1f98c9db3cfaa8561bd32da7752abf33cf"
+      },
+      "elapsedMs": 8.471800000000002,
+      "validation": {
+        "status": "unverified",
+        "checks": [
+          "DXF readback matched R2000, mm units, entity counts and viewport containment; planar numeric invariants checked",
+          "Generated SVG passed exact root/group/namespace/attribute/path, physical scale, geometry containment and non-arc extent checks (where applicable)"
+        ],
+        "evidence": {
+          "inspectionEnvelope": null,
+          "dxfReadback": {
+            "status": "passed",
+            "version": "AC1015",
+            "units": "mm",
+            "entityCount": 3,
+            "entityCounts": {
+              "LINE": 1,
+              "CIRCLE": 1,
+              "LWPOLYLINE": 1
+            },
+            "viewportMm": [
+              100,
+              80
+            ],
+            "bounds": [
+              10,
+              35,
+              55,
+              60
+            ]
+          },
+          "svgStructure": {
+            "status": "passed",
+            "shapeCount": 3,
+            "viewBox": [
+              9,
+              -61,
+              47,
+              27
+            ],
+            "scaleMm": 1,
+            "nonArcExtentsChecked": false
+          }
+        },
+        "coverage": "structural and numeric invariants; source-to-output fidelity not independently established for this file"
+      },
+      "details": {
+        "status": "unverified",
+        "units": "mm",
+        "viewportMm": [
+          100,
+          80
+        ],
+        "entityCount": 3,
+        "warnings": [
+          "Centreline geometry only. Original CAD origin, layers, styling and metadata are not restored. Coordinates are relative to the lower-left SVG viewport."
+        ]
+      }
+    },
+    "dxf_to_svg": {
+      "route": "dxf-svg",
+      "schemaVersion": 3,
+      "outcome": "success",
+      "operation": "dxf-svg",
+      "operationSchemaVersion": 2,
+      "engine": "dxf-svg-lab@1",
+      "build": {
+        "engine": "git-blob:94a28bfbe08909ef575823cf08a3f053460ceeeb",
+        "validator": "git-blob:6dc454f8fb600b12727025389e7baeb2eef745dd",
+        "adapter": "git-blob:0ca242d0f20eef496a87283eafd3fa5500892f57",
+        "worker": "git-blob:71d288028c4ab0ddf96d91dbfcf2a932fdcf42d2",
+        "ui": "git-blob:b36c3184bfabd57ade407b286bcc5574a38a4a47"
+      },
+      "runtime": "node",
+      "maturity": "lab",
+      "loss": "lossy",
+      "settings": {
+        "checksum": true,
+        "target": "svg"
+      },
+      "input": {
+        "format": "dxf",
+        "bytes": 16913,
+        "sha256": "1874c10ba66cf25c44f293d1660e9eedef0d318b60ceec281f4a226a9be50d84"
+      },
+      "output": {
+        "format": "svg",
+        "bytes": 206,
+        "sha256": "07aeb6fb0114cbf7c508af2ff4a079e14b7804f7b6ee1f8c9939c699b0e02a89"
+      },
+      "elapsedMs": 1.357099999999999,
+      "validation": {
+        "status": "unverified",
+        "checks": [
+          "Generated SVG passed exact root/group/namespace/attribute/path, physical scale, geometry containment and non-arc extent checks (where applicable)"
+        ],
+        "evidence": {
+          "inspectionEnvelope": null,
+          "dxfReadback": null,
+          "svgStructure": {
+            "status": "passed",
+            "shapeCount": 2,
+            "viewBox": [
+              -1,
+              -17,
+              34,
+              18
+            ],
+            "scaleMm": 1,
+            "nonArcExtentsChecked": true
+          }
+        },
+        "coverage": "structural and numeric invariants; source-to-output fidelity not independently established for this file"
+      },
+      "details": {
+        "status": "unverified",
+        "version": "AC1015",
+        "units": "mm",
+        "entityCounts": {
+          "LINE": 1,
+          "CIRCLE": 1
+        },
+        "bounds": [
+          0,
+          0,
+          32,
+          16
+        ],
+        "warnings": [
+          "Planar centreline geometry only; styling, layer structure, metadata and CAD editability are not preserved. SVG is not a CNC toolpath."
+        ]
+      }
+    },
+    "negatives": [
+      {
+        "name": "widths",
+        "status": "rejected",
+        "error": {
+          "category": "invalid-input",
+          "code": "POLYLINE_WIDTH_OR_ELEVATION",
+          "message": "Input could not be converted (POLYLINE_WIDTH_OR_ELEVATION)."
+        }
+      },
+      {
+        "name": "nonplanar",
+        "status": "rejected",
+        "error": {
+          "category": "unsupported",
+          "code": "NONPLANAR_ENTITY",
+          "message": "Only geometry in the XY plane is supported (NONPLANAR_ENTITY)."
+        }
+      },
+      {
+        "name": "blocks",
+        "status": "rejected",
+        "error": {
+          "category": "unsupported",
+          "code": "UNSUPPORTED_ENTITY",
+          "message": "The drawing contains an unsupported DXF entity (UNSUPPORTED_ENTITY)."
+        }
+      },
+      {
+        "name": "paper",
+        "status": "rejected",
+        "error": {
+          "category": "unsupported",
+          "code": "PAPER_SPACE",
+          "message": "Drawings with paper-space geometry are outside this Lab route (PAPER_SPACE)."
+        }
+      },
+      {
+        "name": "truncated",
+        "status": "rejected",
+        "error": {
+          "category": "invalid-input",
+          "code": "TRUNCATED_SECTION",
+          "message": "Input could not be converted (TRUNCATED_SECTION)."
+        }
+      },
+      {
+        "name": "script",
+        "status": "rejected",
+        "error": {
+          "category": "unsupported",
+          "code": "UNSUPPORTED_ELEMENT",
+          "message": "Input could not be converted (UNSUPPORTED_ELEMENT)."
+        }
+      },
+      {
+        "name": "malformed",
+        "status": "rejected",
+        "error": {
+          "category": "invalid-input",
+          "code": "INCOMPLETE_SVG",
+          "message": "Input could not be converted (INCOMPLETE_SVG)."
+        }
+      },
+      {
+        "name": "oversized",
+        "status": "rejected",
+        "error": {
+          "category": "resource",
+          "code": "INPUT_SIZE",
+          "message": "Use a file between 1 byte and 2 MiB."
+        }
+      },
+      {
+        "name": "dwg",
+        "status": "rejected",
+        "error": {
+          "category": "unsupported",
+          "code": "ROUTE_UNAVAILABLE",
+          "message": "No authorised operation matches the detected file format and target."
+        }
+      }
+    ],
+    "paper_input_sha256": "2450f65784dded6fc58e2598c586166178b5071f27a40f73762e7c35cdb9d37d",
+    "acad_import": {
+      "input_sha256": "9f24d51fabdf3dcb45ba02e00141ef1f98c9db3cfaa8561bd32da7752abf33cf",
+      "readback_sha256": "78872be1e018af744d6057379ab6a492fdd2e72793ea4015d4059df0a672cb55",
+      "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+      "application_version": "Version Number: X.118.0.0 (UNICODE)",
+      "application_exit": 0,
+      "log_sha256": "75bafe6bf629a66122d8bd202193e5a9928efda5b77fc98297d54fde05b89b78"
+    },
+    "readback": {
+      "sha256": "78872be1e018af744d6057379ab6a492fdd2e72793ea4015d4059df0a672cb55",
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "entity_count": 3
+    },
+    "planar_dxf": {
+      "sha256": "9f24d51fabdf3dcb45ba02e00141ef1f98c9db3cfaa8561bd32da7752abf33cf",
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "entity_count": 3
+    },
+    "planar_svg": {
+      "sha256": "07aeb6fb0114cbf7c508af2ff4a079e14b7804f7b6ee1f8c9939c699b0e02a89",
+      "independent_xml": true,
+      "shape_count": 2
+    }
+  },
+  "focused_mm_in": [
+    {
+      "unit": "mm",
+      "svg_sha256": "289e37d3424965b1621413019d4578ece341b835f3b69fa9401cdddaf573f713",
+      "generated": {
+        "sha256": "20f665c356fbf2965c929c7acc96bcab419ba871c91128b03e76403310e5969e",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      },
+      "acad": {
+        "input_sha256": "20f665c356fbf2965c929c7acc96bcab419ba871c91128b03e76403310e5969e",
+        "readback_sha256": "591f81e9e2be5bca40b944427ed0ff8b53b08307913a2cdabb769a8e418f3ff1",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "a1f6d8d34ac97da61253d6c855cb80e1aad71760a5d1d70836189314840aa152"
+      },
+      "readback": {
+        "sha256": "591f81e9e2be5bca40b944427ed0ff8b53b08307913a2cdabb769a8e418f3ff1",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      }
+    },
+    {
+      "unit": "in",
+      "svg_sha256": "8df22e9d818d3f8bda4dd8a15ac4c2186f76c3a19995fb15605f8db8513ff962",
+      "generated": {
+        "sha256": "36ed6c4013cb5927257e2fe1b89bcc7c4b392b02343bf4af6e6525a062a8a65d",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      },
+      "acad": {
+        "input_sha256": "36ed6c4013cb5927257e2fe1b89bcc7c4b392b02343bf4af6e6525a062a8a65d",
+        "readback_sha256": "587d2ca261aa2453df74068dcfd7585fa0db1fa47df0bf1cd59d3f768f13ab2b",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "0c08c86e85fdf65f938adb0e5b400b39297ae34771e7e978ddd08b4e59e14794"
+      },
+      "readback": {
+        "sha256": "587d2ca261aa2453df74068dcfd7585fa0db1fa47df0bf1cd59d3f768f13ab2b",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      }
+    }
+  ],
+  "structural_ablation": [
+    {
+      "removed": "APPID",
+      "input_sha256": "14cf66b43bbce19d4ae458a6c6718bcf404b247cdb12ae081438166fd4acd06f",
+      "log_sha256": "1ca6cb75dcc57fdb873df8739312b076f0d544f6ea1f290e7c065a600283b770",
+      "application_exit": 53,
+      "diagnostic_lines": [
+        "Error in APPID Table",
+        "DXF read error on line 524.",
+        "Invalid or incomplete DXF input -- drawing discarded.",
+        "ERROR: Something went wrong. ErrorStatus=53 (AcCoreConsole.cpp:1792)."
+      ]
+    },
+    {
+      "removed": "BLOCK_RECORD",
+      "input_sha256": "c81ee74cfb28d4c8fac6f2308b7227135d77ce3cbb036ccd6bc7a4be3b2561f1",
+      "log_sha256": "1965593a8c2e328196758686a69bbc76a5f2e4663f62a739dbda113c5e963156",
+      "application_exit": 53,
+      "diagnostic_lines": [
+        "Invalid or incomplete DXF input -- drawing discarded.",
+        "ERROR: Something went wrong. ErrorStatus=53 (AcCoreConsole.cpp:1792)."
+      ]
+    },
+    {
+      "removed": "OBJECTS",
+      "input_sha256": "0d06aa07592f41755ca6489e072bf381d101c85342889ccbbcb3d3095020f1f1",
+      "log_sha256": "8ed8915a799efa3e7a7a115198c572c488f758a8064987f367d5473f0b969b20",
+      "application_exit": 53,
+      "diagnostic_lines": [
+        "Invalid or incomplete DXF input -- drawing discarded.",
+        "ERROR: Something went wrong. ErrorStatus=53 (AcCoreConsole.cpp:1792)."
+      ]
+    }
+  ],
+  "notes": "Raw synthetic drawings and console logs retained in ignored task-local .local directories. Checksums identify exact run bytes; reference drawings and CAD re-exports can include nondeterministic metadata. No production qualification."
+}
