@@ -660,7 +660,9 @@ async function add(file) {
   syncControls();
 }
 
-function intake(files){
+let intakeEpoch=0;
+async function intake(files){
+  const epoch=++intakeEpoch;
   if(source.disabled){if(!initialised)status('Preparing converter. Add files when ready.');return;}
   const skipped = [];
   if(!workspace&&files.length>1){files=files.slice(0,1);skipped.push('Quick Convert accepts one file. Use Batch workspace for batches.');}
@@ -668,7 +670,16 @@ function intake(files){
   for (const file of files) {
     if (!file.size || file.size > RASTER_INPUT) {
       skipped.push(file.name + ' must be between 1 byte and 8 MiB.');
-    } else if (workspace && (jobs.length >= MAX_FILES || total + file.size > MAX_INPUT_BYTES)) {
+      continue;
+    }
+    if(file.size>INPUT_LIMIT){
+      let image=false;
+      try{image=rasterPrefix(new Uint8Array(await file.slice(0,12).arrayBuffer()));}catch{}
+      if(epoch!==intakeEpoch||source.disabled)return;
+      if(!image){skipped.push(file.name+' exceeds the 2 MiB CAD limit. Only PNG, JPEG and WebP can be larger.');continue;}
+      total=jobs.reduce((sum,job)=>sum+job.file.size,0);
+    }
+    if (workspace && (jobs.length >= MAX_FILES || total + file.size > MAX_INPUT_BYTES)) {
       skipped.push('Workspace capacity reached. Remove files to add more.');
       break;
     } else {
