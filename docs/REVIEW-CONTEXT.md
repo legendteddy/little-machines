@@ -72,3 +72,7 @@ The owner decided not to pursue ChatGPT or Claude public plugins. This supersede
 ## Experience-led product discovery (2026-12-09)
 
 The owner selected all 200 features and then rejected the dry utility-catalogue framing. Owner endorsed exploring creative, playful, experimental and practical experiences together. See docs/PRODUCT-DISCOVERY.md for the complete numbered inventory and ten exploratory concepts. The four proposed experience families and concepts are discovery hypotheses, not approved implementation scope. Preserve the existing converter milestone and all original requirements; do not expand Codex's current assignment, activate public plugins or approve new applications by implication. No fixed portfolio size until discovery and admission review.
+
+## CAD foundation review checkpoint (2026-12-09)
+
+Latest reviewed implementation tip: 6978ea5cc2d6e3b118f7888efdf76c45e28530ec. Verdict accepted with conditions as Lab engineering delivery; M0 still active. See [CAD-FOUNDATION-REVIEW.md](CAD-FOUNDATION-REVIEW.md) for independently inspected CI logs, reviewer reproductions, CAD-01–08 findings and next bounded assignment. This supersedes the earlier pre-Codex technical baseline for review purposes. No release/merge approval. Product discovery remains separate in PRODUCT-DISCOVERY.md.
