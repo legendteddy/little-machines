@@ -378,11 +378,7 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)e.preventDefault();});
 element('zoom').addEventListener('change',e=>{element('drawing').dataset.zoom=e.target.value;});
 
-element('quick').onclick = () => hybridAvailability=await availability;
-initialised=true;
-chooseMode(false);
-status(includeHybrid&&!hybridAvailability.length?'Core converter ready. CAD rewrite engines unavailable.':'Choose a source file.');
-document.documentElement.dataset.ready='true';
+element('quick').onclick = () => chooseMode(false);
 element('workspace').onclick = () => chooseMode(true);
 allowLab.onchange = () => {
   element('routing-title').textContent = allowLab.checked ? 'Manual laboratory routing' : 'Smart Mode';
@@ -402,4 +398,8 @@ cancelButton.onclick = () => {
   if (active) finish(active.job, 'cancelled', 'Queue cancelled. No pending output retained.', false);
   syncControls();
 };
+hybridAvailability=await availability;
+initialised=true;
 chooseMode(false);
+status(includeHybrid&&!hybridAvailability.length?'Core converter ready. CAD rewrite engines unavailable.':'Choose a source file.');
+document.documentElement.dataset.ready='true';

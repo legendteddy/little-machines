@@ -25,6 +25,7 @@ jobs:
           python3 -m venv /tmp/product-venv
           /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
           /tmp/product-venv/bin/playwright install chromium
+          for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
           node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
       - name: Locked browser engine builds
         run: |
