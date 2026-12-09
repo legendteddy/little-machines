@@ -6,6 +6,7 @@ on:
       - 'experiments/converter-ui/**'
       - 'experiments/dxf-svg/**'
       - 'experiments/svg-dxf/**'
+      - 'experiments/qa/cad-q07/**'
       - '.github/workflows/m0-converter-ui.yml'
 permissions:
   contents: read
@@ -29,6 +30,8 @@ jobs:
           .venv/bin/playwright install --with-deps chromium firefox
       - name: Chromium browser file workflow
         run: timeout 75s .venv/bin/python test.py
+      - name: Q07 actual browser paper-space rejection and stale-output regression
+        run: timeout 75s .venv/bin/python ../qa/cad-q07/browser_paper.py
       - name: Chrome browser file workflow
         run: timeout 75s .venv/bin/python test.py --browser chrome
       - name: Edge browser file workflow

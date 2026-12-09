@@ -1,7 +1,7 @@
 name: CAD qualification portable gates
 on:
   push:
-    branches: ['agents/cad-q06-integration-ci', 'lab/cad-qualification']
+    branches: ['agents/cad-q06-integration-ci', 'agents/cad-q11-native-runner', 'lab/cad-qualification']
     paths:
       - 'experiments/cad/**'
       - 'experiments/hardened-cad/**'
@@ -21,7 +21,7 @@ concurrency:
 jobs:
   contracts-and-evidence:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -56,6 +56,16 @@ jobs:
         run: |
           cd experiments/qa/cad-q05
           ../../../.local/venv/bin/python -m unittest -v test_reverse_qa
+      - name: Q08 pinned preparation and extended trace checks (no native compile)
+        working-directory: experiments/hardened-cad/qa-q02
+        run: |
+          mkdir -p local
+          python3.12 -m venv local/venv
+          local/venv/bin/python -m pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0
+          local/venv/bin/python prepare-q08.py
+          local/venv/bin/python source-compare-q08.py
+          local/venv/bin/python prepare-runtime-q08.py
+          local/venv/bin/python test-prepare-q08.py -v
       - name: Production registration remains empty
         run: |
           .local/venv/bin/python -c 'import json; d=json.load(open("capabilities.json")); assert d["released"] is False and d["applications"] == [] and d["tools"] == []'
@@ -70,6 +80,9 @@ jobs:
           python3 -m venv .local/venv
           .local/venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
           .local/venv/bin/python experiments/qa/cad-q05/planar_qa.py .local/planar
+      - name: Q07 six layout positives and fourteen rejection controls
+        run: |
+          .local/venv/bin/python -c 'import sys; sys.path.insert(0,"experiments/qa/cad-q07"); import planar_regressions as q; q.check_layout_cases()'
   application-compatibility:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
@@ -79,5 +92,5 @@ jobs:
           persist-credentials: false
       - name: Require real application availability
         run: |
-          echo 'BLOCKED: hosted Linux has no AutoCAD Core Console. Mandatory local gate must execute on Thomas against the exact final tree; portable results do not replace it.'
+          echo 'BLOCKED: hosted Linux has no AutoCAD Core Console and no approved authenticated commit-bound evidence verifier. Mandatory local Q05/Q07 application-gate.py must execute against the exact final tree; portable results and self-reported JSON do not replace it.'
           exit 1

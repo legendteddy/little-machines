@@ -1,0 +1,134 @@
+name: CAD Q11 bounded native comparison
+on:
+  push:
+    branches: ['agents/cad-q11-native-runner']
+    paths:
+      - '.github/workflows/cad-q11-native-runner.yml'
+      - 'experiments/qa/ci-q06/q11-runner.py'
+permissions:
+  contents: read
+concurrency:
+  group: cad-native-serial
+  cancel-in-progress: false
+jobs:
+  comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Exact implementation baseline and isolated runner
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor 1f278e90f8d7dfb86c0d8606403e2644b39c0484 HEAD
+          git rev-parse HEAD HEAD^{tree}
+          git diff --name-only 1f278e90f8d7dfb86c0d8606403e2644b39c0484 HEAD
+          test -z "$(git status --porcelain)"
+          uname -a
+          printf '%s %s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"
+          nproc
+          free -b
+          ulimit -a
+          cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/cpu.max 2>/dev/null || echo 'cgroup limits unavailable'
+          node --version
+          npm --version
+          python3.12 --version
+          git --version
+          gcc --version
+          ld --version
+          autoreconf --version
+          cmake --version
+      - name: Q08 exact recipes, source identity and shared fixture bytes
+        id: prepare
+        working-directory: experiments/hardened-cad/qa-q02
+        run: |
+          set -euo pipefail
+          mkdir -p local
+          python3.12 -m venv local/venv
+          local/venv/bin/python -m pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0
+          local/venv/bin/python -m pip freeze
+          local/venv/bin/python prepare-q08.py
+          local/venv/bin/python source-compare-q08.py
+          local/venv/bin/python prepare-runtime-q08.py
+          local/venv/bin/python test-prepare-q08.py -v
+          local/venv/bin/python trace-source.test.py
+          node --test output-bound.test.mjs
+      - name: Exact current control build
+        id: control
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py build control
+      - name: Extended Q08 diagnostic build
+        id: diagnostic
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py build diagnostic
+      - name: Actual decoder phase, declared class and ownership
+        id: trace
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py trace
+      - name: Strict CSP control browser runtime
+        id: control_runtime
+        if: ${{ !cancelled() && steps.control.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py runtime control
+      - name: Distinct pinned libdxfrw decoder
+        id: decoder
+        if: ${{ !cancelled() && steps.control_runtime.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          mkdir -p .local/q11
+          git init -q .local/q11/libdxfrw
+          git -C .local/q11/libdxfrw remote add origin https://github.com/LibreCAD/libdxfrw.git
+          git -C .local/q11/libdxfrw fetch --depth=1 origin d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          git -C .local/q11/libdxfrw checkout --detach FETCH_HEAD
+          test "$(git -C .local/q11/libdxfrw rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          cmake -S .local/q11/libdxfrw -B .local/q11/decoder -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
+          timeout 300s cmake --build .local/q11/decoder -j2
+          sha256sum .local/q11/decoder/dwg2dxf/dwg2dxf
+      - name: Mandatory control expanded Node and browser independent reverse checks
+        id: control_reverse
+        if: ${{ !cancelled() && steps.control_runtime.outcome == 'success' && steps.decoder.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py reverse control
+      - name: Actual generated control filesystem and Node resource probes
+        id: control_fs
+        if: ${{ !cancelled() && steps.control.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py fs control
+      - name: Sole approved candidate, exact release flags
+        id: candidate
+        if: ${{ !cancelled() && steps.control.outcome == 'success' && steps.diagnostic.outcome == 'success' && steps.trace.outcome == 'success' && steps.control_fs.outcome == 'success' && steps.control_runtime.outcome == 'success' && steps.decoder.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py build candidate
+      - name: Actual generated candidate filesystem and Node resource probes
+        id: candidate_fs
+        if: ${{ !cancelled() && steps.candidate.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py fs candidate
+      - name: Strict CSP candidate browser and forward independent gate
+        id: candidate_runtime
+        if: ${{ !cancelled() && steps.candidate_fs.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py runtime candidate
+      - name: Candidate Node and browser independent forward fidelity
+        if: ${{ !cancelled() && steps.candidate_runtime.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py forward candidate
+      - name: Mandatory candidate expanded Node and browser independent reverse checks
+        if: ${{ !cancelled() && steps.candidate_runtime.outcome == 'success' && steps.decoder.outcome == 'success' }}
+        run: experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-runner.py reverse candidate
+      - name: Seal allowlisted synthetic exact bytes to the verified owner recipient
+        id: seal
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          openssl version
+          experiments/hardened-cad/qa-q02/local/venv/bin/python experiments/qa/ci-q06/q11-envelope.py
+      - name: Upload ciphertext only (no public raw drawings, binaries or reference data)
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: q11-encrypted-synthetic-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .local/q11/sealed/q11-evidence.cms
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+          include-hidden-files: true
+      - name: Fail closed until actual independent CAD evidence is authenticated
+        if: ${{ !cancelled() }}
+        run: |
+          echo 'BLOCKED: Q09 must independently authenticate/decrypt the exact synthetic DWG evidence and execute the real CAD application gate.'
+          echo 'Ciphertext transport, native success or decoder status alone never qualifies an output.'
+          exit 1
