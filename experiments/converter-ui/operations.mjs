@@ -3,6 +3,7 @@ import {dxfToSvg} from '../dxf-svg/dxf-svg.mjs';
 import {svgToDxf} from '../svg-dxf/svg-dxf.mjs';
 import {inspectDxf, VERSIONS} from './dxf-inspect.mjs';
 import {checkDrawing} from './svg-output.mjs';
+import {hybridDefs, executeHybrid, hybridDetailsValid, hybridOutputValid, prepareHybrid} from '../cad-reuse/hybrid.mjs';
 import {ADAPTER_BUILD} from './qa-q03/build-identity.mjs';
 
 export const SCHEMA_VERSION = 2;
@@ -14,15 +15,17 @@ export const TIMEOUT_MS = 15_000;
 export const MAX_FILES = 12;
 export const MAX_INPUT_BYTES = 16 * 1024 * 1024;
 export const MAX_RESULT_BYTES = 24 * 1024 * 1024;
-const MIME = Object.freeze({svg:'image/svg+xml',dxf:'application/dxf',json:'application/json'});
+const MIME = Object.freeze({svg:'image/svg+xml',dxf:'application/dxf',dwg:'application/acad',json:'application/json'});
 const {adapter,worker,ui}=ADAPTER_BUILD;
 const svgValidator = 'git-blob:6dc454f8fb600b12727025389e7baeb2eef745dd';
 const inspector = 'git-blob:9a009ad7dc92ff12112d119923a6e2d8fc8f22b8';
-const forward = 'git-blob:94a28bfbe08909ef575823cf08a3f053460ceeeb';
+const forward = 'git-blob:009a225924706b7ceb0138e7671ded4d4fb0fb81';
 const reverse = 'git-blob:5b564c5ca2c045aefe36dba4be0a610c7ded14bf';
 const resources = Object.freeze({inputBytes:INPUT_LIMIT,outputBytes:OUTPUT_LIMIT,previewBytes:OUTPUT_LIMIT,
   browserDeadlineMs:TIMEOUT_MS,entities:10000,workerConcurrency:1,
   cancellation:'browser terminates disposable worker; Node synchronous parser is not preemptible'});
+const hybridResources=Object.freeze({inputBytes:INPUT_LIMIT,outputBytes:OUTPUT_LIMIT,previewBytes:0,browserDeadlineMs:TIMEOUT_MS,
+  wasmMemoryBytes:268435456,workerConcurrency:1,cancellation:'browser terminates disposable worker'});
 const runtime = Object.freeze(['browser-worker','node']);
 const defs = [
   {id:'dxf-svg',input:'dxf',target:'svg',engine:'dxf-svg-lab@1',build:{engine:forward,validator:svgValidator,adapter,worker,ui},
@@ -38,8 +41,9 @@ const defs = [
    scope:'Bounded ASCII DXF metadata and top-level ENTITIES record counts. Missing metadata is explicitly unknown.',
    warning:'Inspection is not a geometry, visibility, layout or semantic audit. No drawing preview is generated.',run:inspectDxf},
 ];
-export const operations = Object.freeze(defs.map(op=>Object.freeze({...op,build:Object.freeze(op.build),
-  schemaVersion:SCHEMA_VERSION,runtimes:runtime,maturity:'lab',resources,units:Object.freeze(op.units),
+const hybrid=hybridDefs.map(op=>({...op,hybrid:true,build:{pin:op.pin,adapter,worker,ui},acceptedVersions:op.input==='dxf'?VERSIONS:['experimental'],units:['unknown']}));
+export const operations = Object.freeze([...defs,...hybrid].map(op=>Object.freeze({...op,build:Object.freeze(op.build),
+  schemaVersion:SCHEMA_VERSION,runtimes:op.hybrid?Object.freeze(['browser-worker']):runtime,maturity:'lab',resources:op.hybrid?(op.mode==='ascii'||op.mode==='binary'?Object.freeze({...hybridResources,groupTags:200000}):hybridResources):resources,units:Object.freeze(op.units),
   acceptedVersions:Object.freeze(op.acceptedVersions),inputSchema:'operation-request-v2',outputSchema:'operation-result-v2',
   errorSchema:'operation-failure-record-v3',recordSchemaVersion:RECORD_SCHEMA_VERSION})));
 
@@ -56,8 +60,8 @@ export function detectFormat(prefix) {
   if (/^(?:<\?xml[^>]*\?>\s*)?<svg(?=[\s/>])/.test(head)) return 'svg';
   return null;
 }
-export function routesFor(input,runtime,{includeLab=false}={}) {
-  return operations.filter(op=>op.input===input&&op.runtimes.includes(runtime)&&(includeLab===true||op.maturity==='stable'));
+export function routesFor(input,runtime,{includeLab=false,includeHybrid=false}={}) {
+  return operations.filter(op=>op.input===input&&(!op.hybrid||includeHybrid===true)&&op.runtimes.includes(runtime)&&(includeLab===true||op.maturity==='stable'));
 }
 const categories=['resource','unsupported','invalid-input','validation','runtime','internal','cancelled'];
 export function problem(error) {
@@ -170,9 +174,32 @@ export async function runOperation(request,runtime,{signal}={}){
   cancel();
   const {bytes,operation,includeLab,checksum}=request;
   const input=new Uint8Array(bytes),format=detectFormat(input);
-  const op=routesFor(format,runtime,{includeLab}).find(item=>item.id===operation);
+  const op=routesFor(format,runtime,{includeLab,includeHybrid:true}).find(item=>item.id===operation);
   if(!op)issue('unsupported','ROUTE_UNAVAILABLE','No authorised operation matches the detected file format and target.');
   const start=performance.now();
+  if(op.hybrid){
+    let converted;
+    try{converted=await executeHybrid(op,input);}
+    catch(error){
+      const message=String(error?.message??error);
+      const code=message.split(':')[0];
+      const safe=/^[A-Z][A-Z_]{2,40}$/.test(code)?code:'ENGINE_FAILURE';
+      const category=/LIMIT|SIZE/.test(safe)?'resource':/UNSUPPORTED|ASCII_ONLY/.test(safe)?'unsupported':/READBACK|DIAGNOSTICS/.test(safe)?'validation':/ENGINE/.test(safe)?'runtime':'invalid-input';
+      issue(category,safe,safe==='EXPERIMENTAL_DIAGNOSTICS'?message.slice(0,500):'Hybrid Lab operation failed ('+safe+'). No output retained.');
+    }
+    cancel();
+    const {output,details}=converted;
+    if(!(output instanceof Uint8Array)||!output.length||output.length>OUTPUT_LIMIT)issue('resource','OUTPUT_SIZE','Output exceeds the 8 MiB laboratory limit.');
+    if(detectFormat(output)!==op.target||!hybridOutputValid(op,output))issue('validation','OUTPUT_FORMAT','Unexpected output format. No output retained.');
+    if(!hybridDetailsValid(op,details))issue('validation','RESULT_SCHEMA','Invalid engine evidence.');
+    const inputIdentity=await describe(input,checksum),outputIdentity=await describe(output,checksum);
+    cancel();
+    return {schemaVersion:SCHEMA_VERSION,format:op.target,mime:MIME[op.target],output,preview:null,bounds:null,entityCount:null,
+      record:{schemaVersion:RECORD_SCHEMA_VERSION,outcome:'success',...identity(op,runtime),
+        settings:{checksum,target:op.target},input:{format,...inputIdentity},output:{format:op.target,...outputIdentity},
+        elapsedMs:performance.now()-start,validation:{status:'unverified',checks:[details.kind==='typed-tag-readback'?'Engine reparse matched all typed group tags':'Experimental engine returned bytes and diagnostics; independent fidelity not established'],evidence:emptyEvidence(),
+          coverage:'Lab only; independent semantic and application fidelity not established for this file'},details}};
+  }
   const converted=convert(op,input);
   cancel();
   const inspection=op.id==='dxf-inspect';
@@ -213,7 +240,7 @@ export function validateResult(result,request,expectedBytes,runtime){
     (request.checksum?/^[a-f0-9]{64}$/.test(value.sha256??''):value.sha256===undefined);
   if(!op||request.schemaVersion!==SCHEMA_VERSION||request.includeLab!==true||typeof request.checksum!=='boolean'||!op.runtimes.includes(runtime)||!Number.isSafeInteger(expectedBytes)||expectedBytes<1||expectedBytes>INPUT_LIMIT||!keys(result,['schemaVersion','format','mime','output','preview','bounds','entityCount','record'])||result.schemaVersion!==SCHEMA_VERSION||result.format!==op.target||result.mime!==MIME[op.target]||
     !(result.output instanceof Uint8Array)||!result.output.length||result.output.length>OUTPUT_LIMIT||
-    !Number.isInteger(result.entityCount)||result.entityCount<0||result.entityCount>10000||
+    (op.hybrid?result.entityCount!==null:(!Number.isInteger(result.entityCount)||result.entityCount<0||result.entityCount>10000))||
     !keys(r,['schemaVersion','outcome','operation','operationSchemaVersion','engine','build','runtime','maturity','loss','settings','input','output','elapsedMs','validation','details'])||r.schemaVersion!==RECORD_SCHEMA_VERSION||r.outcome!=='success'||r.operation!==op.id||
     r.operationSchemaVersion!==SCHEMA_VERSION||r.engine!==op.engine||!buildMatches(r.build,op.build)||
     r.runtime!==runtime||r.maturity!=='lab'||r.loss!==op.loss||!keys(r.settings,['checksum','target'])||r.settings?.checksum!==request.checksum||
@@ -223,6 +250,14 @@ export function validateResult(result,request,expectedBytes,runtime){
     !r.validation.checks.every(s=>typeof s==='string')||typeof r.validation.coverage!=='string'||
     !plain(r.details)||!Array.isArray(r.details.warnings)||!r.details.warnings.every(s=>typeof s==='string'))
     issue('validation','RESULT_SCHEMA','Invalid worker result. Output was discarded.');
+  if(op.hybrid){
+    if(result.preview!==null||result.bounds!==null||!hybridDetailsValid(op,r.details)||
+       Object.values(r.validation.evidence).some(v=>v!==null)||detectFormat(result.output)!==op.target||!hybridOutputValid(op,result.output)||
+       !same(r.validation.checks,[r.details.kind==='typed-tag-readback'?'Engine reparse matched all typed group tags':'Experimental engine returned bytes and diagnostics; independent fidelity not established'])||
+       r.validation.coverage!=='Lab only; independent semantic and application fidelity not established for this file')
+      issue('validation','RESULT_SCHEMA','Invalid hybrid Lab result. Output was discarded.');
+    return result;
+  }
   if(op.target==='json'){
     const d=r.details,e=r.validation.evidence;
     const counts=plain(d.entityCounts)&&Object.entries(d.entityCounts).every(([k,v])=>/^[A-Z][A-Z0-9_]{0,63}$/.test(k)&&Number.isSafeInteger(v)&&v>0)&&Object.values(d.entityCounts).reduce((a,b)=>a+b,0)===result.entityCount;
@@ -255,4 +290,11 @@ export function validateResult(result,request,expectedBytes,runtime){
     }
   }
   return result;
+}
+
+export async function prepareLabOperation(id){
+  const op=operations.find(o=>o.id===id&&o.hybrid);
+  if(!op)issue('unsupported','ROUTE_UNAVAILABLE','Unknown hybrid route.');
+  try{await prepareHybrid(op);}
+  catch{issue('runtime','ENGINE_UNAVAILABLE','Local pinned engine could not be initialized. No input processed.');}
 }

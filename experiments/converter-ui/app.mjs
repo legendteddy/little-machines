@@ -3,6 +3,10 @@ import {
   SCHEMA_VERSION, MAX_FILES, MAX_INPUT_BYTES, MAX_RESULT_BYTES, validateResult, failureRecord, validateFailureRecord,
 } from './operations.mjs';
 const runtime = 'browser-worker';
+// Explicit private Lab entry point; the ordinary interface never advertises these routes.
+const includeHybrid = new URLSearchParams(location.search).get('hybrid')==='1';
+const hybridAvailability=includeHybrid?await import('../cad-reuse/dist/availability.mjs').then(m=>m.engines).catch(()=>[]):[];
+const availableRoute=op=>!op.hybrid||hybridAvailability.includes(op.mode==='ascii'||op.mode==='binary'?'craft':'acadrust');
 const element = id => document.getElementById(id);
 const source = element('source');
 const allowLab = element('allow-lab');
@@ -15,8 +19,8 @@ let active = null;
 let workspace = false;
 const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
-const jobRoute = job => routesFor(job.format, runtime, {includeLab: allowLab.checked})
-  .find(op => op.id === job.target);
+const jobRoute = job => routesFor(job.format, runtime, {includeLab: allowLab.checked,includeHybrid})
+  .filter(availableRoute).find(op => op.id === job.target);
 
 function clearResult(job) {
   if (job.failureUrl) URL.revokeObjectURL(job.failureUrl);
@@ -50,7 +54,7 @@ function showDetails() {
   element('format').textContent = (labels[job.format] ?? 'Undetermined format') + ' · ' +
     job.file.size.toLocaleString() + ' bytes';
   element('scope').textContent = op?.scope ?? (job.format === 'dwg'
-    ? 'DWG is under separate engine qualification. This interface has no DWG route.'
+    ? 'DWG remains under separate experimental qualification. Choose an available experimental Lab route explicitly.'
     : job.format ? 'Choose a compatible target to review its supported geometry.' : job.message);
   element('loss').hidden = !op;
   element('loss').textContent = op?.warning ?? '';
@@ -67,6 +71,10 @@ function showDetails() {
     element('bounds').textContent = result.entityCount + (result.entityCount === 1 ? ' entity · ' : ' entities · ') +
     'X ' + minX + ' to ' + maxX + ' · Y ' + minY + ' to ' + maxY + ' ' + units;
     element('bounds').hidden = !workspace;
+  } else if(op?.hybrid) {
+    const d=result.record.details;
+    element('bounds').textContent=d.kind==='typed-tag-readback'?'Revision: '+d.version+'; '+d.tagCount+' typed group tags; no geometry preview.':'Experimental DWG candidate; diagnostics in processing record. No geometry preview.';
+    element('bounds').hidden=false;
   } else {
     const d=result.record.details;
     element('bounds').textContent = 'Revision: '+(d.version??'unknown')+'; units: '+(d.units??'unknown')+'; top-level records: '+result.entityCount+'; '+Object.entries(d.entityCounts).map(([k,v])=>k+': '+v).join(', ');
@@ -81,6 +89,7 @@ function showDetails() {
   else if (preview.getAttribute('src') !== result.previewUrl) preview.src = result.previewUrl;
   const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
   output.download = stem + (result.format==='json'?'-inspection.json':'-converted.'+result.format);
+  output.textContent=op?.hybrid?'Download unverified Lab candidate':'Download output';
   output.href = result.outputUrl;
   report.download = stem + '-processing-record.json';
   report.href = result.reportUrl;
@@ -215,6 +224,13 @@ function pump() {
           finish(job,'failed','Invalid worker response. No output retained.',true,new OperationError('validation','RESULT_SCHEMA','Invalid worker response. No output retained.'),'validation');
           return;
         }
+        if(data.kind==='ready'&&jobRoute(job)?.hybrid&&!run.sent){
+          run.sent=true;const bytes=reader.result;worker.postMessage({...job.request,bytes},[bytes]);return;
+        }
+        if(data.kind==='prepare-failed'&&jobRoute(job)?.hybrid&&!run.sent){
+          finish(job,'failed','Local pinned engine unavailable. No input processed.',true,new OperationError('runtime','ENGINE_UNAVAILABLE','Local pinned engine unavailable. No input processed.'));
+          return;
+        }
         if (data.error) {
           try {
             const record=validateFailureRecord(data.record,job.request,job.file.size,runtime);
@@ -235,8 +251,8 @@ function pump() {
           finish(job, 'failed', problem(error).message, true, error, error?.code==='TIMEOUT'?'deadline':'validation');
         }
       };
-      const bytes = reader.result;
-      worker.postMessage({...job.request, bytes}, [bytes]);
+      if(jobRoute(job)?.hybrid)worker.postMessage({kind:'prepare',operation:job.request.operation});
+      else{const bytes=reader.result;worker.postMessage({...job.request,bytes},[bytes]);}
     } catch {
       finish(job, 'failed', 'Unable to start the conversion worker.');
     }
@@ -297,8 +313,8 @@ async function add(file) {
     const prefix = await file.slice(0, PROBE_LIMIT).arrayBuffer();
     if (!jobs.includes(job)) return;
     job.format = detectFormat(new Uint8Array(prefix));
-    const routes = routesFor(job.format, runtime, {includeLab: true});
-    for (const route of routes) targetSelect.add(new Option(labels[route.target] + ' · Lab', route.id));
+    const routes = routesFor(job.format, runtime, {includeLab: true,includeHybrid}).filter(availableRoute);
+    for (const route of routes) targetSelect.add(new Option((route.title??labels[route.target]) + ' · Lab', route.id));
     job.hasTargets = routes.length > 0;
     job.state = 'detected';
     job.message = job.format ? labels[job.format] + ' detected' : 'Format not recognised';

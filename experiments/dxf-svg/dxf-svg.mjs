@@ -156,9 +156,13 @@ function checkSpaces(sections,entities){
   }
   if(seenLayouts.size!==byHandle.size||entries.size!==seenLayouts.size)fail('LAYOUT_STRUCTURE');
   for(const {fields} of entities){
-    const f=outsideControl(fields);
-    handle(one(f,5));
-    const owner=handle(one(f,330));
+    const f=outsideControl(fields),common=commonFields(fields);
+    handle(one(common,5));
+    // A group 330 in an entity subclass is not its common-header owner.
+    // Control-group references remain excluded; duplicates/misplacements fail.
+    if(!f.some(([k])=>k===330))fail('MISSING_FIELD');
+    if(f.filter(([k])=>k===330).length!==1||common.filter(([k])=>k===330).length!==1)fail('LAYOUT_STRUCTURE');
+    const owner=handle(one(common,330));
     if(byHandle.get(owner)?.kind==='paper')fail('PAPER_SPACE');
     if(owner!==model)fail('LAYOUT_STRUCTURE');
   }

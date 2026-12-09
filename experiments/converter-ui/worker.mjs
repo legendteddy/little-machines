@@ -1,5 +1,10 @@
-import {failureRecord, problem, runOperation} from './operations.mjs';
+import {failureRecord, problem, runOperation, prepareLabOperation} from './operations.mjs';
 self.onmessage = async ({data}) => {
+  if(data?.kind==='prepare'){
+    try{await prepareLabOperation(data.operation);self.postMessage({kind:'ready'});}
+    catch(error){self.postMessage({kind:'prepare-failed',error:problem(error)});}
+    return;
+  }
   const start=performance.now();
   try {
     const result=await runOperation(data,'browser-worker');

@@ -1,0 +1,19 @@
+[package]
+name = "lm-craft-dxf"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+craft-dxf = { git = "https://github.com/storytold/craft-libs.git", rev = "dac0a27ac63fc7e77d78a94a0485466e6c3771a3" }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.130"
+
+[profile.release]
+opt-level = "s"
+strip = true
+codegen-units = 1

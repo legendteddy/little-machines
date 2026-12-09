@@ -26,3 +26,7 @@ Artifact 16267695939, run/commit/tree/recipient/manifest/individual candidate ha
 ## Recommendation
 
 Select craft-dxf as preferred **DXF reuse candidate for further scoped qualification**, not production adoption. Its tag-preserving DXF rewrite evidence is stronger and lighter than acadrust's document serialization. Keep acadrust 0.6.9 as leading DWG conversion Lab candidate (actual native/offline browser output and synthetic AutoCAD acceptance, 2/4 distinct reverse profiles), not a unified accepted CAD engine. Keep existing planar contracts, validators and LibreDWG baseline intact; no new repair effort or engine integration. Selective CADCraft geometry reuse remains source-level only. No production registration, release or architecture adoption authorised.
+
+## Subsequent isolated integration
+
+See [Hybrid CAD Lab implementation](HYBRID-LAB.md) for the successor implementation and actual browser/AutoCAD evidence. The evaluation above remains historical; its release blockers still apply.

@@ -20,6 +20,7 @@ PATHS = {
     '/svg-output.mjs': ('converter-ui/svg-output.mjs', 'text/javascript'),
     '/dxf-inspect.mjs': ('converter-ui/dxf-inspect.mjs', 'text/javascript'),
     '/qa-q03/build-identity.mjs': ('converter-ui/qa-q03/build-identity.mjs', 'text/javascript'),
+    '/cad-reuse/hybrid.mjs': ('cad-reuse/hybrid.mjs', 'text/javascript'),
     '/worker.mjs': ('converter-ui/worker.mjs', 'text/javascript'),
     '/dxf-svg/dxf-svg.mjs': ('dxf-svg/dxf-svg.mjs', 'text/javascript'),
     '/svg-dxf/svg-dxf.mjs': ('svg-dxf/svg-dxf.mjs', 'text/javascript'),

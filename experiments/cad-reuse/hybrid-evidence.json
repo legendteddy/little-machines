@@ -1,0 +1,450 @@
+{
+  "ezdxf": "1.4.4",
+  "wasm": {
+    "craft": {
+      "sha256": "5084a9d676a90cfceb999d630c41eb29d94248e026ee8419940b6651eb4ab6c4",
+      "bytes": 337906,
+      "minimum_pages": 19,
+      "maximum_pages": 4096,
+      "maximum_bytes": 268435456
+    },
+    "acadrust": {
+      "sha256": "1ce5467c23456dd9a7a0649fa8bc7db717e0f211ad4c07df146e0d47871c7db9",
+      "bytes": 5738770,
+      "minimum_pages": 21,
+      "maximum_pages": 4096,
+      "maximum_bytes": 268435456
+    }
+  },
+  "ownership": [
+    {
+      "case": "owner-after-subclass",
+      "source_sha256": "30026f8f2f18ee5eae99606c77a0eddeb9e7a480e1750c9f2ed2b5b24a8e5b82",
+      "outcome": "reject",
+      "error": {
+        "category": "invalid-input",
+        "code": "LAYOUT_STRUCTURE",
+        "message": "The drawing has missing, inconsistent or ambiguous block/layout ownership (LAYOUT_STRUCTURE)."
+      }
+    },
+    {
+      "case": "duplicate-owner",
+      "source_sha256": "b93937b8030c0d3c96a6652606892dbcbc176d3b6056eb87a4ad7abd5eeb3b7a",
+      "outcome": "reject",
+      "error": {
+        "category": "invalid-input",
+        "code": "LAYOUT_STRUCTURE",
+        "message": "The drawing has missing, inconsistent or ambiguous block/layout ownership (LAYOUT_STRUCTURE)."
+      }
+    },
+    {
+      "case": "unclosed-control",
+      "source_sha256": "0e6be32c9110755c9859440645fafd597dacb2b87db904d0f3196234b6e2aa03",
+      "outcome": "reject",
+      "error": {
+        "category": "invalid-input",
+        "code": "LAYOUT_STRUCTURE",
+        "message": "The drawing has missing, inconsistent or ambiguous block/layout ownership (LAYOUT_STRUCTURE)."
+      }
+    },
+    {
+      "case": "reactor-header",
+      "source_sha256": "8254cf6a321214c999a1820a919cf8dcb27cb9054275b679bab61593a3dbc013",
+      "outcome": "accept",
+      "error": null
+    }
+  ],
+  "cases": [
+    {
+      "case": "geometry-ascii-to-ascii",
+      "source_sha256": "e4c3a5c4d830eea7da497f5ae99a78ef0a04af2e4c406ea179d9112ddb9eb20c",
+      "output_sha256": "315ed436180218b4081a69192d9c1b22591f13444c4879821ead4a50b351c4ce",
+      "tag_count": 1475,
+      "independent": {
+        "case": "geometry",
+        "dxf_sha256": "315ed436180218b4081a69192d9c1b22591f13444c4879821ead4a50b351c4ce",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "315ed436180218b4081a69192d9c1b22591f13444c4879821ead4a50b351c4ce",
+        "readback_sha256": "4f6c44bb9b28843d5f82ce84aaca23cb7afc6ff012280b9f7ea8a6a88744c9a5",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "2510b252037cd956b5ea5aadd667bbaada57cc277da86e2e83dbcd22f36c623e"
+      },
+      "cad_readback": {
+        "case": "geometry",
+        "dxf_sha256": "4f6c44bb9b28843d5f82ce84aaca23cb7afc6ff012280b9f7ea8a6a88744c9a5",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "geometry-ascii-to-binary",
+      "source_sha256": "e4c3a5c4d830eea7da497f5ae99a78ef0a04af2e4c406ea179d9112ddb9eb20c",
+      "output_sha256": "c466680facfe610dec6315245d189e0db97c555e1df99cc30d5cfd9060d32f84",
+      "tag_count": 1475,
+      "independent": {
+        "case": "geometry",
+        "dxf_sha256": "c466680facfe610dec6315245d189e0db97c555e1df99cc30d5cfd9060d32f84",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "c466680facfe610dec6315245d189e0db97c555e1df99cc30d5cfd9060d32f84",
+        "readback_sha256": "4f6c44bb9b28843d5f82ce84aaca23cb7afc6ff012280b9f7ea8a6a88744c9a5",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "6438604b222a8cf1374a42edf3ecf69a515ec058744313b5838ca525bad310ce"
+      },
+      "cad_readback": {
+        "case": "geometry",
+        "dxf_sha256": "4f6c44bb9b28843d5f82ce84aaca23cb7afc6ff012280b9f7ea8a6a88744c9a5",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "ocs-ascii-to-ascii",
+      "source_sha256": "1526a22f802b5ceb1718667420f03994da38b0b4f97561f215615488614e4268",
+      "output_sha256": "459b8fd72bc93a4743a60e861a649234c65e8501bbae557a7f7d026d159c2a93",
+      "tag_count": 1468,
+      "independent": {
+        "case": "ocs",
+        "dxf_sha256": "459b8fd72bc93a4743a60e861a649234c65e8501bbae557a7f7d026d159c2a93",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "ocs",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "459b8fd72bc93a4743a60e861a649234c65e8501bbae557a7f7d026d159c2a93",
+        "readback_sha256": "f2a6102aea9e7abbaab5e1537e7eeda7fde32558a2ad513e3d8e80458523f8b5",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "9c8d0b2987fe0c80df29d53692c391300d3a3f74b6a99b0f4a4bb8e4a4639d64"
+      },
+      "cad_readback": {
+        "case": "ocs",
+        "dxf_sha256": "f2a6102aea9e7abbaab5e1537e7eeda7fde32558a2ad513e3d8e80458523f8b5",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "ocs",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "ocs-ascii-to-binary",
+      "source_sha256": "1526a22f802b5ceb1718667420f03994da38b0b4f97561f215615488614e4268",
+      "output_sha256": "cc2e4b4bb7d4090950dd583784d004b7a542b03351e24ff2c3d4af392f7a3dce",
+      "tag_count": 1468,
+      "independent": {
+        "case": "ocs",
+        "dxf_sha256": "cc2e4b4bb7d4090950dd583784d004b7a542b03351e24ff2c3d4af392f7a3dce",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "ocs",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "cc2e4b4bb7d4090950dd583784d004b7a542b03351e24ff2c3d4af392f7a3dce",
+        "readback_sha256": "74d68a342971d592d440c05a0206ea394b2cd95b89eff1f0688426280dd1b9c7",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "1c176941747b9d925077ea8ada984caaa6f5dc40f2388508a81c6617194f0e3b"
+      },
+      "cad_readback": {
+        "case": "ocs",
+        "dxf_sha256": "74d68a342971d592d440c05a0206ea394b2cd95b89eff1f0688426280dd1b9c7",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "ocs",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "blocks-ascii-to-ascii",
+      "source_sha256": "c7930ee719ec9fa9010248e0e713f91ebee9c1d6095c5887f203571df3251bf8",
+      "output_sha256": "4800450dc1a30871dcaf0e0cc88b26893e1920f5bdbec4d6bd8fbaea04d049dd",
+      "tag_count": 1560,
+      "independent": {
+        "case": "blocks",
+        "dxf_sha256": "4800450dc1a30871dcaf0e0cc88b26893e1920f5bdbec4d6bd8fbaea04d049dd",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "blocks",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "4800450dc1a30871dcaf0e0cc88b26893e1920f5bdbec4d6bd8fbaea04d049dd",
+        "readback_sha256": "bc2e812e9b0eb781445608ce502cc939368863fb34ea95107ad6f0a65848d29c",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "ea5e0704a35e1e4ff01d53e152dd7f871ec18a9222e23d62a805f9c201ba367b"
+      },
+      "cad_readback": {
+        "case": "blocks",
+        "dxf_sha256": "bc2e812e9b0eb781445608ce502cc939368863fb34ea95107ad6f0a65848d29c",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "blocks",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "blocks-ascii-to-binary",
+      "source_sha256": "c7930ee719ec9fa9010248e0e713f91ebee9c1d6095c5887f203571df3251bf8",
+      "output_sha256": "4bafb0fb35baed884746c75acd30a1cd4dd894e13f58dec1884d6f7aae43a583",
+      "tag_count": 1560,
+      "independent": {
+        "case": "blocks",
+        "dxf_sha256": "4bafb0fb35baed884746c75acd30a1cd4dd894e13f58dec1884d6f7aae43a583",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "blocks",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "4bafb0fb35baed884746c75acd30a1cd4dd894e13f58dec1884d6f7aae43a583",
+        "readback_sha256": "bc2e812e9b0eb781445608ce502cc939368863fb34ea95107ad6f0a65848d29c",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "e5a29d44222b485c65b58a369cd5fbdbd7d127ebad578fe9beac0fae5e8d46b2"
+      },
+      "cad_readback": {
+        "case": "blocks",
+        "dxf_sha256": "bc2e812e9b0eb781445608ce502cc939368863fb34ea95107ad6f0a65848d29c",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "blocks",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "paper_objects-ascii-to-ascii",
+      "source_sha256": "8e1cfbb474b317dfbc735b218e13d90b296e79208a51b5091bb82d86d04eede4",
+      "output_sha256": "688262ca99291c884e93728226c807ad053fc8718565eb40bc9c7dee98995531",
+      "tag_count": 1550,
+      "independent": {
+        "case": "paper_objects",
+        "dxf_sha256": "688262ca99291c884e93728226c807ad053fc8718565eb40bc9c7dee98995531",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "paper_objects",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "688262ca99291c884e93728226c807ad053fc8718565eb40bc9c7dee98995531",
+        "readback_sha256": "300b7b5a0beb754cc7227ca4c98adebb9682b388dfd08930b8f565ce271c0a63",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "affb8179b09c8df2d9bbc7061b12e41a04b6307137bd4d015c40ae6536964dd2"
+      },
+      "cad_readback": {
+        "case": "paper_objects",
+        "dxf_sha256": "300b7b5a0beb754cc7227ca4c98adebb9682b388dfd08930b8f565ce271c0a63",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "paper_objects",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "paper_objects-ascii-to-binary",
+      "source_sha256": "8e1cfbb474b317dfbc735b218e13d90b296e79208a51b5091bb82d86d04eede4",
+      "output_sha256": "71e6182be12fcf0eee3a7a624115529c2e291391a010a27fd458d82f44f96ba2",
+      "tag_count": 1550,
+      "independent": {
+        "case": "paper_objects",
+        "dxf_sha256": "71e6182be12fcf0eee3a7a624115529c2e291391a010a27fd458d82f44f96ba2",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "paper_objects",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "71e6182be12fcf0eee3a7a624115529c2e291391a010a27fd458d82f44f96ba2",
+        "readback_sha256": "300b7b5a0beb754cc7227ca4c98adebb9682b388dfd08930b8f565ce271c0a63",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "8e8b14c9ec0ddd00577e17f5df30281b4a0e03f4510d0947859a40949da3e35a"
+      },
+      "cad_readback": {
+        "case": "paper_objects",
+        "dxf_sha256": "300b7b5a0beb754cc7227ca4c98adebb9682b388dfd08930b8f565ce271c0a63",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "paper_objects",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "independent-binary-to-ascii",
+      "source_sha256": "c1adeb43db8ac7cd2326bab4116b620c1fb7bf714e67adac25682be3099bdecc",
+      "output_sha256": "f02daf781f9e43d30d0ed9a470bf015b7947551b61708e77139e2faa146ae98b",
+      "independent": {
+        "case": "geometry",
+        "dxf_sha256": "f02daf781f9e43d30d0ed9a470bf015b7947551b61708e77139e2faa146ae98b",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "f02daf781f9e43d30d0ed9a470bf015b7947551b61708e77139e2faa146ae98b",
+        "readback_sha256": "b62570302f0ea0dab1db1acd27ab4aeab296029cf8d62a9b76923c32f9fc5412",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "28a77eb682a19e41a0024cfa8bf9a779f77dd6a4719a4324e7363ffea11caef1"
+      },
+      "cad_readback": {
+        "case": "geometry",
+        "dxf_sha256": "b62570302f0ea0dab1db1acd27ab4aeab296029cf8d62a9b76923c32f9fc5412",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "missing-eof",
+      "error_code": "INVALID_EOF",
+      "network_requests": 0,
+      "pass": true
+    },
+    {
+      "case": "trailing-data",
+      "error_code": "INVALID_EOF",
+      "network_requests": 0,
+      "pass": true
+    },
+    {
+      "case": "oversize",
+      "error_code": "INPUT_SIZE",
+      "network_requests": 0,
+      "pass": true
+    },
+    {
+      "case": "too-many-tags",
+      "error_code": "GROUP_LIMIT",
+      "network_requests": 0,
+      "pass": true
+    },
+    {
+      "case": "malformed-boolean",
+      "error_code": "INVALID_GROUP_VALUE",
+      "network_requests": 0,
+      "pass": true
+    },
+    {
+      "case": "actual-worker-cancel",
+      "cancelled": true,
+      "pass": true
+    },
+    {
+      "case": "worker-retry-after-cancel",
+      "output_sha256": "315ed436180218b4081a69192d9c1b22591f13444c4879821ead4a50b351c4ce",
+      "network_requests": 0,
+      "pass": true
+    },
+    {
+      "case": "experimental-dwg-encode-decode",
+      "source_sha256": "e4c3a5c4d830eea7da497f5ae99a78ef0a04af2e4c406ea179d9112ddb9eb20c",
+      "output_sha256": "0141868a4e108d06ef9ace17625d2930757ee35c4b0b8c51ec9ed96b8165fe09",
+      "diagnostics": "source_records=44 decoded=44 skipped=0 recovered_errors=0 stream_completed=true record_stream_read=true diagnostic_count=0 codes={}; writer_diagnostic_count=0",
+      "network_requests": 0,
+      "cad": {
+        "input_sha256": "0141868a4e108d06ef9ace17625d2930757ee35c4b0b8c51ec9ed96b8165fe09",
+        "readback_sha256": "5e3a1d60dff997315455304a94851106a41a1bc845270ec73d6d705c48b4e6dc",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "057744a30a318df76ca29e1b6f8f5b69e1bcb4f45c9549fceaa39ef0d4c70f28"
+      },
+      "cad_readback": {
+        "case": "geometry",
+        "dxf_sha256": "5e3a1d60dff997315455304a94851106a41a1bc845270ec73d6d705c48b4e6dc",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "decoded_sha256": "3cd6541c45a0b71ae6b74b1d4ff891da89e4f44b25d4706c53ea96b790e41c47",
+      "decode_diagnostics": "source_records=56 decoded=46 skipped=0 recovered_errors=0 stream_completed=true record_stream_read=true diagnostic_count=0 codes={}; omission_count=0; proxy_substitutions=unavailable",
+      "decoded_independent": {
+        "case": "geometry",
+        "dxf_sha256": "3cd6541c45a0b71ae6b74b1d4ff891da89e4f44b25d4706c53ea96b790e41c47",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "pass": true
+    },
+    {
+      "case": "actual-interface-download",
+      "output_sha256": "c466680facfe610dec6315245d189e0db97c555e1df99cc30d5cfd9060d32f84",
+      "route": "dxf-binary",
+      "unverified_label": true,
+      "pass": true
+    }
+  ],
+  "browser": "158.0.8127.108",
+  "failures": []
+}

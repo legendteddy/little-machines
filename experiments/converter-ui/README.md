@@ -78,3 +78,7 @@ The integration harness starts its own loopback server with the existing strict 
 ## CAD-Q07 compatibility correction
 
 SVG to DXF now writes complete tested R2000 standard document scaffolding and explicit model-space owners. DXF to SVG checks the block/layout ownership graph before exporting and rejects active/nonactive paper geometry and unsupported block definitions. Missing or ambiguous graph information fails closed. The unchanged independent Q05 harness and additional real AutoCAD 2027 mm/in fixtures pass; this does not upgrade overall validation from unverified or authorise release. Request/result v2 and record v3, manual Lab selection, CSP and local-only processing remain unchanged. See ../qa/cad-q07/REPORT.md for evidence and limitations.
+
+## Hybrid CAD Lab (isolated opt-in)
+
+See [Hybrid CAD Lab](../cad-reuse/HYBRID-LAB.md) for local-only pinned craft-dxf and experimental acadrust worker routes, build/run instructions, verification and remaining limitations. Existing planar routes and release policy are unchanged.
