@@ -1,0 +1,7 @@
+# Multi-entity reference comparison
+
+Pinned upstream commit 014fa3d19e0f0728400d27820d2322d057322050. Three upstream DWG/DXF companion pairs are downloaded at test time and checked against Git blob hashes. Companion DXFs are useful comparison references, not established exact ground truth; differences may predate conversion. The independent ezdxf comparator records modelspace type counts, layer names, units, audit errors/fixes and same-handle geometry for selected entity types. It does not prove block contents, object semantics, paper space, text, hatches or general geometric equivalence. Tolerance is diagnostic (abs 1e-6, rel 1e-9), not a production tolerance. Failures and differences are reported individually. No private data.
+
+## Security investigation
+
+Pinned upstream build-wasm.mjs sets INITIAL_MEMORY=1GB, MAXIMUM_MEMORY=4GB, ALLOW_MEMORY_GROWTH=1 and STACK_SIZE=5MB. These are build configuration values, not measured browser RSS. The initial linear-memory budget is a material mobile compatibility concern. The same script does not set DYNAMIC_EXECUTION=0. Emscripten documents that setting DYNAMIC_EXECUTION=0 suppresses generated eval/new Function; investigate EMBIND_AOT where supported by the pinned compiler. See https://emscripten.org/docs/tools_reference/settings_reference.html. A separate reproducible source build and strict-CSP test are required; no build performed in this experiment. Do not simply lower memory/stack without regression and malformed-file testing. Do not accept lab-only unsafe-eval in production.

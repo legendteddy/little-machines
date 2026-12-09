@@ -1,0 +1,12 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {LibreDwg} from '@mlightcad/libredwg-web';
+const [input,output]=process.argv.slice(2);
+if(!input||!output)throw Error('Expected input and output paths');
+const data=readFileSync(input);
+const engine=await LibreDwg.create(resolve('node_modules/@mlightcad/libredwg-web/wasm'));
+const start=performance.now();
+const result=engine.dwg_write_dxf(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength));
+if(!(result instanceof Uint8Array)||!result.length)throw Error('Engine returned no DXF');
+writeFileSync(output,result,{flag:'wx'});
+console.log(JSON.stringify({fixture:input,elapsedMs:performance.now()-start,inputBytes:data.length,outputBytes:result.length,rssBytes:process.memoryUsage().rss}));

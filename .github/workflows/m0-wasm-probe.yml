@@ -47,3 +47,29 @@ jobs:
         run: timeout 100s node browser-probe.mjs
       - name: Independently verify browser download
         run: .venv/bin/python validate_line.py browser-converted.dxf
+      - name: Compare three pinned multi-entity companion pairs
+        run: |
+          base=https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data
+          mkdir -p pairs
+          curl -fsSL --max-time 30 "$base/example_2000.dwg" -o pairs/example_2000.dwg
+          curl -fsSL --max-time 30 "$base/example_2000.dxf" -o pairs/example_2000.dxf
+          test "$(git hash-object pairs/example_2000.dwg)" = 81d301de34b1d155edbfc8806c15eca4ac53c354
+          test "$(git hash-object pairs/example_2000.dxf)" = 70a2c625227cae86ab28254f0754538a7259cb16
+          curl -fsSL --max-time 30 "$base/example_2013.dwg" -o pairs/example_2013.dwg
+          curl -fsSL --max-time 30 "$base/example_2013.dxf" -o pairs/example_2013.dxf
+          test "$(git hash-object pairs/example_2013.dwg)" = c59dee0d9551502508d03dcd7026a4d1e9ea520f
+          test "$(git hash-object pairs/example_2013.dxf)" = e8c0f7254b02c3e036d6ceacbbbfaa60b9d06563
+          curl -fsSL --max-time 30 "$base/example_2018.dwg" -o pairs/example_2018.dwg
+          curl -fsSL --max-time 30 "$base/example_2018.dxf" -o pairs/example_2018.dxf
+          test "$(git hash-object pairs/example_2018.dwg)" = 8950658a3a8a03ab6e9d0f9ea84f525f17e01c35
+          test "$(git hash-object pairs/example_2018.dxf)" = 589fbe42143b6d3e6796c9fc389c521f5d346ad2
+          for version in 2000 2013 2018; do
+            echo "PAIR: $version"
+            if timeout 45s node paired-probe.mjs "pairs/example_$version.dwg" "pairs/converted_$version.dxf"; then
+              if ! .venv/bin/python compare_paired.py "pairs/example_$version.dxf" "pairs/converted_$version.dxf"; then
+                echo "COMPARISON FAILED: $version"
+              fi
+            else
+              echo "ENGINE FAILED: $version"
+            fi
+          done
