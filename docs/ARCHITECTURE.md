@@ -8,6 +8,10 @@ Candidate stack (not locked): TypeScript, Vite, React subject to UX prototype, p
 
 Start with one working vertical slice. Possible eventual layout: apps/web, apps/converter, packages/contracts, packages/engines, packages/runtime-browser, packages/runtime-node, packages/mcp, packages/cli, skills, tests, docs. Do not create empty packages. Existing nesting repo remains independent until an approved integration.
 
+## Inter-application handoff
+
+Each application works independently. Offer relevant next operations only when the installed destination declares a compatible verified capability. A user or authorised agent explicitly selects the destination and inputs; preserve source bytes, units, validation status, provenance and applicable warnings. Use ephemeral in-memory session transfers within a compatible same-origin application shell; do not encode file contents in URLs or silently persist them. Cross-tab or cross-origin transfer requires a separately evaluated, permission-aware mechanism; otherwise provide explicit download/import. Release temporary references when no longer needed. No mandatory accounts, server relay, or persistent workspace. Workflows compose verified operations through versioned contracts, not UI automation when a structured interface is available. Implement handoff when a second real application justifies it; do not create empty infrastructure.
+
 ## Agent-native contract
 
 Each verified operation defines stable ID, schema/version, accepted formats/versions, runtime support, input/output schema, limitations, loss classification, validation checks, resource limits, cancellation behavior, errors and permission needs. Capability discovery is generated from actual tested registrations as soon as code exists; current capabilities.json deliberately lists no callable tools.

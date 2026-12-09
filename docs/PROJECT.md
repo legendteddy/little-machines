@@ -36,6 +36,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 19. Responsive, accessible, internationalisation-ready interface; English first, WCAG 2.2 AA target, useful SEO pages only for verified capabilities.
 20. Bounded lifecycle management: dependency/security checks, regression testing, evidence-led updates, rollback. No indefinite scheduled work without approval.
 
+21. Interconnected specialist applications: independent operation, context-aware recommendations, explicit on-device file transfer and composable workflows. See ARCHITECTURE.md for handoff boundaries.
+
 ## Application admission test
 
 Real problem and identifiable users; meaningful advantage; domain-informed UX; local feasibility; licence/security review; demonstrable quality; maintainability; interoperable interfaces. Do not build a new app solely because technology exists.
