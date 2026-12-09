@@ -1,0 +1,41 @@
+name: M0 CAD WASM feasibility
+on:
+  push:
+    branches: ['lab/m0-wasm-probe']
+    paths:
+      - '.github/workflows/m0-wasm-probe.yml'
+      - 'experiments/cad/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  node-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: experiments/cad
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Inspect runtime and install pinned experiment dependencies
+        run: |
+          node --version
+          npm --version
+          python3 --version
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          npm install --no-save --ignore-scripts --no-audit --no-fund @mlightcad/libredwg-web@0.9.10
+          npm view @mlightcad/libredwg-web@0.9.10 version license dist.integrity dist.unpackedSize --json
+          npm ls --all
+          du -h node_modules/@mlightcad/libredwg-web/wasm/*.wasm
+      - name: Generate synthetic reference and fetch pinned public test fixture
+        run: |
+          .venv/bin/python cad_fixture.py reference.dxf --generate
+          curl --fail --silent --show-error --location --max-time 30 -o source.dwg https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data/2000/Line.dwg
+          test "$(git hash-object source.dwg)" = 72d554dad8d64089e37355bba2d1f63575ac7c52
+      - name: Run bounded Node conversion probe
+        run: timeout 90s node wasm-probe.mjs reference.dxf source.dwg converted.dxf
+      - name: Independent DXF verification
+        run: .venv/bin/python validate_line.py converted.dxf
