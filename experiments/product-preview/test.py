@@ -21,6 +21,11 @@ sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
 
 LIVE_URL="https://little-machines-651.pages.dev"
+LIVE_HEADERS={
+    "User-Agent":"LittleMachines-Preview-Verification/1.0 (+https://github.com/legendteddy/little-machines)",
+    "Accept-Encoding":"identity",
+    "Cache-Control":"no-cache",
+}
 
 def site_rules(root):
     rules={}
@@ -49,7 +54,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chr
         assert live_url==LIVE_URL,live_url
         if deployed_revision:
             url=live_url+"/licenses/BUILD-SOURCE.txt"
-            with urlopen(Request(url,headers={"Cache-Control":"no-cache"}),timeout=20) as response:
+            with urlopen(Request(url,headers=LIVE_HEADERS),timeout=20) as response:
                 assert response.status==200 and response.geturl()==url
                 assert "Exact source commit: "+deployed_revision in response.read(65536).decode("utf-8").splitlines()
             print("LIVE BROWSER REVISION "+deployed_revision,flush=True)
@@ -59,7 +64,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chr
             if path.endswith("/"):rel+="index.html"
             target=root/rel
             if path.endswith("/index.html") or path=="/404.html":continue # canonical routes checked separately
-            req=Request(live_url+canonical,headers={"Accept-Encoding":"identity","Cache-Control":"no-cache"})
+            req=Request(live_url+canonical,headers=LIVE_HEADERS)
             with urlopen(req,timeout=30) as res:
                 assert res.status==200 and res.geturl()==live_url+canonical,(path,res.status,res.geturl())
                 for key,value in headers.items():assert res.headers.get(key)==value,(path,key,res.headers.get(key))
@@ -71,7 +76,8 @@ def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chr
                 print("LIVE ASSET "+path+" "+str(len(data))+" "+hashlib.sha256(data).hexdigest(),flush=True)
         # Prevent an SPA fallback from delivering HTML in place of missing executable assets.
         try:
-            with urlopen(live_url+"/cad-reuse/dist/missing-lm-test.wasm",timeout=15) as res:
+            missing=Request(live_url+"/cad-reuse/dist/missing-lm-test.wasm",headers=LIVE_HEADERS)
+            with urlopen(missing,timeout=15) as res:
                 raise AssertionError(("missing asset unexpectedly served",res.status))
         except HTTPError as e:assert e.code==404,e.code
     class Handler(BaseHTTPRequestHandler):
