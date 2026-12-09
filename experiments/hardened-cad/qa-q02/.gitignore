@@ -1,0 +1,3 @@
+# Task-local toolchains, fetched sources/fixtures, raw outputs and logs.
+/local/
+__pycache__/
