@@ -5,7 +5,9 @@ import {
 const runtime = 'browser-worker';
 // Explicit private Lab entry point; the ordinary interface never advertises these routes.
 const includeHybrid = new URLSearchParams(location.search).get('hybrid')==='1';
-const hybridAvailability=includeHybrid?await import('../cad-reuse/dist/availability.mjs').then(m=>m.engines).catch(()=>[]):[];
+const availability=includeHybrid?import('../cad-reuse/dist/availability.mjs').then(m=>m.engines).catch(()=>[]):Promise.resolve([]);
+let hybridAvailability=[];
+let initialised=false;
 const availableRoute=op=>!op.hybrid||hybridAvailability.includes(op.mode==='ascii'||op.mode==='binary'?'craft':'acadrust');
 const element = id => document.getElementById(id);
 const source = element('source');
@@ -104,9 +106,11 @@ function syncControls() {
   const ready=jobs.filter(job=>job.state==='ready'&&jobRoute(job)).length;
   element('queue-count').textContent=jobs.length+' '+(jobs.length===1?'file':'files')+' · '+jobs.filter(j=>j.state==='done').length+' complete';
   convertButton.textContent=ready?'Process '+ready+' '+(ready===1?'file':'files'):'Process ready files';
-  allowLab.disabled = Boolean(active) || pending;
-  source.disabled = !workspace && Boolean(active);
-  element('quick').disabled = jobs.length > 1;
+  allowLab.disabled = !initialised || Boolean(active) || pending;
+  source.disabled = !initialised || (!workspace && Boolean(active));
+  element('drop-zone').setAttribute('aria-disabled',String(source.disabled));
+  element('quick').disabled = !initialised || jobs.length > 1;
+  element('workspace').disabled = !initialised;
   convertButton.disabled = !jobs.some(job => job.state === 'ready' && jobRoute(job));
   cancelButton.disabled = !active && !pending;
   for (const job of jobs) {
@@ -346,7 +350,7 @@ async function add(file) {
 }
 
 function intake(files){
-  if(source.disabled)return;
+  if(source.disabled){if(!initialised)status('Preparing converter. Add files when ready.');return;}
   if(!workspace)files=files.slice(0,1);
   const skipped = [];
   let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
@@ -374,7 +378,11 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)e.preventDefault();});
 element('zoom').addEventListener('change',e=>{element('drawing').dataset.zoom=e.target.value;});
 
-element('quick').onclick = () => chooseMode(false);
+element('quick').onclick = () => hybridAvailability=await availability;
+initialised=true;
+chooseMode(false);
+status(includeHybrid&&!hybridAvailability.length?'Core converter ready. CAD rewrite engines unavailable.':'Choose a source file.');
+document.documentElement.dataset.ready='true';
 element('workspace').onclick = () => chooseMode(true);
 allowLab.onchange = () => {
   element('routing-title').textContent = allowLab.checked ? 'Manual laboratory routing' : 'Smart Mode';

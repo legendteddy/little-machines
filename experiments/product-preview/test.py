@@ -16,6 +16,22 @@ from lab_server import CSP
 
 def main(root):
     requests=[]
+    errors=[]
+    tamper_asset=False
+    rules={}
+    for line in (root/"_headers").read_text(encoding="ascii").splitlines():
+        if line.startswith("/"):
+            assert line not in rules and "*" not in line,line
+            rules[line]={}
+            current=rules[line]
+        else:
+            key,value=line.strip().split(": ",1)
+            assert key not in current
+            current[key]=value
+    expected_paths={"/","/converter/"}|{"/"+p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="_headers"}
+    assert set(rules)==expected_paths
+    for path,headers in rules.items():
+        assert headers=={"Content-Security-Policy":CSP.replace("connect-src 'none'","connect-src 'self'") if path=="/cad-reuse/asset-loader.worker.mjs" else CSP,"X-Content-Type-Options":"nosniff"},path
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             path=urlsplit(self.path).path
@@ -29,10 +45,13 @@ def main(root):
             if not mime:self.send_error(404);return
             self.send_response(200)
             self.send_header("Content-Type",mime)
-            self.send_header("Content-Security-Policy",CSP.replace("connect-src 'none'","connect-src 'self'") if path.endswith("/asset-loader.worker.mjs") else CSP)
-            self.send_header("X-Content-Type-Options","nosniff")
+            for key,value in rules[path].items():self.send_header(key,value)
+            self.send_header("Cache-Control","no-store")
+            raw=target.read_bytes()
+            if tamper_asset and path=="/cad-reuse/dist/craft_bg.wasm":
+                raw=bytes([raw[0]^1])+raw[1:]
             self.end_headers()
-            self.wfile.write(target.read_bytes())
+            self.wfile.write(raw)
         def log_message(self,*args):pass
     server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
     Thread(target=server.serve_forever,daemon=True).start()
@@ -48,13 +67,14 @@ def main(root):
                 else:blocked.append(req.url);r.abort()
             ctx.route("**/*",route)
             page=ctx.new_page()
-            errors=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
             page.goto(origin+"/")
             expect(page.get_by_role("link",name="Open CAD Converter")).to_be_visible()
             assert not any("wasm" in r or "acadrust" in r for r in requests)
             page.get_by_role("link",name="Open CAD Converter").click()
             expect(page.get_by_role("heading",name="CAD Converter")).to_be_visible()
+            expect(page.locator("html")).to_have_attribute("data-ready","true")
+            expect(page.locator("#source")).to_be_enabled()
             doc=ezdxf.new("R2000");doc.units=4
             doc.modelspace().add_line((0,0),(120,80));doc.modelspace().add_circle((40,30),10)
             src=Path(temp)/"fixture.dxf";doc.saveas(src);raw=src.read_bytes()
@@ -82,13 +102,28 @@ def main(root):
             assert not any("acadrust" in r or "-bytes.mjs" in r for r in requests),requests
             # The real page is network-denied, not merely offline in the test.
             assert page.evaluate("""async()=>{try{await fetch('/cad-reuse/dist/craft_bg.wasm');return false;}catch{return true;}}""")
+            # Serve corrupted same-length bytes from the actual static asset path.
+            # The worker must reject before file dispatch and allow a clean retry.
+            tamper_asset=True
+            page.locator(".target").select_option("dxf-ascii")
+            page.locator("#convert").click()
+            expect(page.locator("#status")).to_contain_text("Local pinned engine unavailable",timeout=20000)
+            expect(page.locator("#result")).to_be_hidden()
+            expect(page.locator("#failure-report")).to_be_visible()
+            assert page.locator("#download").get_attribute("href") is None
+            tamper_asset=False
+            page.get_by_role("button",name="Retry drawing.dxf").click()
+            expect(page.locator("#result")).to_be_visible(timeout=20000)
             page.set_viewport_size({"width":360,"height":800})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.locator(".inspect").focus()
             page.keyboard.press("Tab");expect(page.locator(".target")).to_be_focused()
             assert not blocked and not errors,(blocked,errors)
-            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,360],"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","manual gate","real preview","zoom","independent binary readback","lazy engine delivery","document CSP","mobile reflow","keyboard"]}))
+            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,360],"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","manual gate","real preview","zoom","independent binary readback","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","mobile reflow","keyboard"]}))
             browser.close()
+    except Exception:
+        print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)
+        raise
     finally:server.shutdown();server.server_close()
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("site",type=Path);main(p.parse_args().site.resolve())

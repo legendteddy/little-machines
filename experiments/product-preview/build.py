@@ -19,9 +19,15 @@ def build(dest):
         out.parent.mkdir(parents=True,exist_ok=True)
         shutil.copyfile(source,out)
     shutil.copyfile(HERE/"index.html",dest/"index.html")
-    # Deployment contract, not deployment configuration. A future static host
-    # must attach these response headers to the actual worker scripts.
-    (dest/"_headers").write_text("/*\n  Content-Security-Policy: "+CSP+"\n  X-Content-Type-Options: nosniff\n/cad-reuse/asset-loader.worker.mjs\n  Content-Security-Policy: "+CSP.replace("connect-src 'none'","connect-src 'self'")+"\n",encoding="ascii")
+    # Exact, nonoverlapping rules: a wildcard CSP plus a loader exception
+    # can be combined by static hosts into two intersecting policies.
+    paths={"/","/converter/"}
+    paths.update("/"+p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file())
+    rules=[]
+    for path in sorted(paths):
+        policy=CSP.replace("connect-src 'none'","connect-src 'self'") if path=="/cad-reuse/asset-loader.worker.mjs" else CSP
+        rules.append(f"{path}\n  Content-Security-Policy: {policy}\n  X-Content-Type-Options: nosniff\n")
+    (dest/"_headers").write_text("".join(rules),encoding="ascii")
     assert not list(dest.rglob("*-bytes.mjs"))
     print("Static preview files:",len([p for p in dest.rglob("*") if p.is_file()]))
 if __name__=="__main__":
