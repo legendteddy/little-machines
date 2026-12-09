@@ -21,6 +21,23 @@ let detailJob=null, detailRoute=null, detailResult=null;
 let active = null;
 let workspace = false;
 let warningSequence=0;
+let makingZip=false, archiveUrl=null, archiveTimer=null;
+const narrowLayout=matchMedia('(max-width:850px)');
+const zipButton=element('download-zip');
+const zipStatus=element('zip-status');
+function focusInView(target){
+  target.focus({preventScroll:true});
+  target.scrollIntoView({block:'start'});
+}
+const routeGuidance={
+  'dxf-svg':'SVG exports supported planar geometry for viewing.',
+  'dxf-inspect':'JSON lists metadata and entity counts; it does not check geometry.',
+  'svg-dxf':'DXF reconstructs supported SVG centrelines, not the original CAD.',
+  'dxf-ascii':'ASCII DXF rewrites the DXF as text.',
+  'dxf-binary':'Binary DXF rewrites the DXF as binary.',
+  'dwg-dxf-experimental':'Experimental DXF decoding is available only in this Lab.',
+  'dxf-dwg-experimental':'Experimental DWG encoding is available only in this Lab.',
+};
 const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
 const eligibleRoutes=(job,includeLab)=>routesFor(job.format,runtime,{includeLab,includeHybrid})
@@ -133,7 +150,7 @@ function showDetails() {
   hint.textContent=!job.format?job.message:!job.hasTargets
     ? 'No compatible operation is available in this build.'
     : !allowLab.checked?'Enable manual Lab routes, then choose a target.'
-    : 'Choose a target to review its constraints and output.';
+    : eligibleRoutes(job,true).map(route=>routeGuidance[route.id]).filter(Boolean).join(' ')+' Choose a target to review its limits.';
   const scope=element('route-scope');
   scope.hidden=!op;
   element('scope').textContent=op?.scope??'';
@@ -202,6 +219,9 @@ function syncControls() {
   const failed=jobs.filter(j=>j.state==='failed').length;
   const cancelled=jobs.filter(j=>j.state==='cancelled').length;
   const running=jobs.filter(j=>j.state==='running'||j.state==='queued').length;
+  zipButton.hidden=!workspace||done<2;
+  zipButton.disabled=makingZip||running>0;
+  if(zipButton.hidden){zipStatus.textContent='';zipStatus.hidden=true;}
   element('queue-title').textContent=workspace?'Queue':'File';
   element('queue-count').textContent=[jobs.length+' '+(jobs.length===1?'file':'files'),done+' complete',failed?failed+' failed':'',cancelled?cancelled+' cancelled':'',running?running+' pending':''].filter(Boolean).join(' · ');
   const guide=element('queue-guide');
@@ -319,11 +339,12 @@ function accept(job, result, deadline) {
     return value;
   }
   try {
-    const outputUrl = url(new Blob([result.output], {type: result.mime}));
+    const outputBlob = new Blob([result.output], {type: result.mime});
+    const outputUrl = url(outputBlob);
     const previewUrl = result.preview === null ? null : separatePreview ? url(new Blob([result.preview], {type: 'image/svg+xml'})) : outputUrl;
     job.result = {
       format: result.format, bounds: result.bounds, entityCount: result.entityCount, record,
-      outputUrl, previewUrl, reportUrl: url(report), urls, bytes,
+      outputBlob, outputUrl, previewUrl, reportUrl: url(report), urls, bytes,
     };
   } catch (error) {
     for (const value of urls) URL.revokeObjectURL(value);
@@ -447,7 +468,12 @@ async function add(file) {
   for (const button of [retry, cancel, row.querySelector('.remove')]) {
     button.setAttribute('aria-label', button.textContent + ' ' + file.name);
   }
-  inspect.onclick = () => { selected = job; syncControls(); };
+  inspect.setAttribute('aria-controls','details');
+  inspect.onclick = () => {
+    selected = job;
+    syncControls();
+    if(narrowLayout.matches)focusInView(element('details-heading'));
+  };
   targetSelect.onchange = () => {
     clearResult(job);
     job.target = targetSelect.value;
@@ -561,10 +587,42 @@ for(const type of ['pointerup','pointercancel','lostpointercapture']){
   viewport.addEventListener(type,e=>{if(pan?.id===e.pointerId)stopPan();});
 }
 element('view-result').addEventListener('click',e=>{
-  e.preventDefault();element('details-heading').focus({preventScroll:true});
-  element('details-heading').scrollIntoView({block:'start'});
+  e.preventDefault();focusInView(element('details-heading'));
 });
 
+element('back-to-file').addEventListener('click',()=>{if(selected)focusInView(selected.inspect);});
+zipButton.addEventListener('click',async()=>{
+  const entries=jobs.filter(job=>job.result).map(job=>({job,result:job.result,name:outputFilename(job)}));
+  if(makingZip||!workspace||entries.length<2||entries.length>MAX_FILES||active)return;
+  makingZip=true;
+  zipStatus.hidden=false;
+  zipStatus.textContent='Preparing completed outputs on this device…';
+  syncControls();
+  try{
+    const {makeZip}=await import('./zip.mjs');
+    const zip=await makeZip(entries.map(e=>({name:e.name,blob:e.result.outputBlob})),MAX_RESULT_BYTES);
+    if(!workspace||entries.length!==jobs.filter(job=>job.result).length||entries.some(e=>!jobs.includes(e.job)||e.job.result!==e.result)){
+      zipStatus.hidden=false;
+      zipStatus.textContent='The queue changed. Download again to include only current results.';
+      return;
+    }
+    if(archiveUrl){clearTimeout(archiveTimer);URL.revokeObjectURL(archiveUrl);}
+    const url=archiveUrl=URL.createObjectURL(zip);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='little-machines-lab-outputs.zip';
+    document.body.append(link);
+    try{link.click();}
+    finally{link.remove();archiveTimer=setTimeout(()=>{URL.revokeObjectURL(url);archiveUrl=null;},30000);}
+    zipStatus.textContent='ZIP requested: '+entries.length+' completed outputs. Fidelity remains unverified.';
+  }catch{
+    zipStatus.hidden=false;
+    zipStatus.textContent='Could not build the ZIP. Individual downloads are still available.';
+  }finally{
+    makingZip=false;
+    syncControls();
+  }
+});
 element('quick').onclick = () => chooseMode(false);
 element('workspace').onclick = () => chooseMode(true);
 allowLab.onchange = () => {

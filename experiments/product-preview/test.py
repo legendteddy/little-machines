@@ -12,6 +12,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
 from tempfile import TemporaryDirectory
+from zipfile import ZipFile
 import sys
 import ezdxf
 from playwright.sync_api import sync_playwright,expect
@@ -364,6 +365,12 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             rows=page.locator(".job")
             expect(rows).to_have_count(2)
             expect(rows.nth(1).locator(".job-status")).to_contain_text("DXF detected")
+            page.set_viewport_size({"width":390,"height":844})
+            rows.nth(1).locator(".inspect").click()
+            expect(page.locator("#details-heading")).to_be_focused()
+            expect(page.locator("#selection-hint")).to_contain_text("JSON lists metadata")
+            page.get_by_role("button",name="Back to selected file").click()
+            expect(rows.nth(1).locator(".inspect")).to_be_focused()
             rows.nth(0).locator(".target").select_option("svg-dxf")
             rows.nth(1).locator(".target").select_option("dxf-svg")
             expect(rows.nth(0).locator(".job-warning")).to_be_visible()
@@ -379,16 +386,30 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
                 path=Path(temp)/("batch-"+str(i)+suffix)
                 item.value.save_as(path)
                 assert path.stat().st_size>0
+            assert not any(r.endswith("/zip.mjs") for r in requests)
+            with page.expect_download() as archive:
+                page.get_by_role("button", name="Download completed files (.zip)").click()
+            archive_path=Path(temp)/"batch.zip"
+            archive.value.save_as(archive_path)
+            assert archive.value.suggested_filename=="little-machines-lab-outputs.zip"
+            with ZipFile(archive_path) as zipfile:
+                assert zipfile.testzip() is None
+                assert zipfile.namelist()==["sample-panel-converted.dxf","second-converted.svg"]
+                for i,name in enumerate(zipfile.namelist()):
+                    assert zipfile.read(name)==(Path(temp)/("batch-"+str(i)+Path(name).suffix)).read_bytes()
+            expect(page.locator("#zip-status")).to_contain_text("Fidelity remains unverified")
+            assert any(r.endswith("/zip.mjs") for r in requests)
             # A changed target must revoke the old download and show a fresh warning.
             rows.nth(1).locator(".target").select_option("dxf-inspect")
             expect(rows.nth(1).locator(".job-download")).to_be_hidden()
+            expect(page.locator("#download-zip")).to_be_hidden()
             assert rows.nth(1).locator(".job-download").get_attribute("href") is None
             expect(rows.nth(1).locator(".job-warning")).to_be_visible()
             capture("batch-ready")
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             audit_accessibility("batch-ready")
             assert not blocked and not errors,(blocked,errors)
-            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit","synthetic sample reconstruction","per-file batch warnings","direct batch downloads and stale link removal","viewer dimensions and fit-relative zoom","keyboard and pointer pan","grid and dark canvas controls","expanded view and focus restoration","mobile expanded view and unchanged output URL"]}))
+            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit","synthetic sample reconstruction","per-file batch warnings","direct batch downloads and stale link removal","viewer dimensions and fit-relative zoom","keyboard and pointer pan","grid and dark canvas controls","expanded view and focus restoration","mobile expanded view and unchanged output URL","mobile queue review focus round trip and format guidance","lazy bounded ZIP and exact contents"]}))
             browser.close()
     except Exception:
         print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)

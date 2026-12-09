@@ -156,3 +156,21 @@ test('built-in sample is compatible with the supported SVG reconstruction subset
   assert.deepEqual(result.bounds,[5,5,115,75]);
   assert.equal(result.record.validation.status,'unverified');
 });
+
+test('batch ZIP bounds and collision-safe flat names',async()=>{
+  const {makeZip}=await import('./zip.mjs');
+  const blob=new Blob(['123456789']);
+  const entry={name:'Drawing-converted.dxf',blob};
+  await assert.rejects(makeZip([{...entry,name:'../drawing.dxf'}],1024),/ZIP entry/);
+  await assert.rejects(makeZip([entry],8),/ZIP budget/);
+  await assert.rejects(makeZip(Array(13).fill(entry),1024),/ZIP limits/);
+  const zip=Buffer.from(await (await makeZip([entry,{...entry,name:'drawing-converted.dxf'}],1024)).arrayBuffer());
+  const eocd=zip.length-22;
+  assert.equal(zip.readUInt32LE(eocd),0x06054b50);
+  assert.equal(zip.readUInt16LE(eocd+10),2);
+  const offset=zip.readUInt32LE(eocd+16),n=zip.readUInt16LE(offset+28);
+  assert.equal(zip.readUInt32LE(offset+16),0xcbf43926);
+  assert.equal(zip.toString('ascii',offset+46,offset+46+n),entry.name);
+  const next=offset+46+n;
+  assert.equal(zip.toString('ascii',next+46,eocd),'drawing-converted (2).dxf');
+});

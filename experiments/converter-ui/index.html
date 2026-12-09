@@ -45,6 +45,9 @@
             <button id="convert" class="primary" disabled>Process ready files</button>
             <button id="cancel" disabled>Cancel queue</button>
             <a href="#details-heading" id="view-result" hidden>View output</a>
+            <button id="download-zip" type="button" hidden>Download completed files (.zip)</button>
+          </div>
+          <div id="zip-status" role="status" class="note" hidden>
           </div>
         </div>
         <p id="status" role="status" aria-live="polite">Preparing converter…</p>
@@ -54,6 +57,7 @@
         <h2 id="details-heading" tabindex="-1">Review &amp; output</h2>
         <div id="empty" class="empty"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 15l3-4 5 6H8z"/></svg><h3>Review a drawing</h3><p class="note">Add a file to see compatible operations, limitations and available previews.</p></div>
         <div id="details" hidden>
+          <button id="back-to-file" type="button">Back to selected file</button>
           <h3 id="selected-name"></h3>
           <p id="format"></p>
           <p id="selection-hint" class="note"></p>
