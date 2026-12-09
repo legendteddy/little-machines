@@ -19,6 +19,12 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
 
+LIVE_HEADERS={
+    "User-Agent":"LittleMachines-Preview-Verification/1.0 (+https://github.com/legendteddy/little-machines)",
+    "Accept-Encoding":"identity",
+    "Cache-Control":"no-cache",
+}
+
 def main(root, screenshots=None, axe_path=None, live_url=None):
     requests=[]
     errors=[]
@@ -46,8 +52,12 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             if path.endswith("/"):rel+="index.html"
             target=root/rel
             if path.endswith("/index.html") or path=="/404.html":continue # canonical routes checked separately
-            req=Request(live_url+canonical,headers={"Accept-Encoding":"identity","Cache-Control":"no-cache"})
-            with urlopen(req,timeout=30) as res:
+            req=Request(live_url+canonical,headers=LIVE_HEADERS)
+            try:
+                response=urlopen(req,timeout=30)
+            except HTTPError as e:
+                raise AssertionError((path,e.code,e.headers.get("CF-Ray"))) from e
+            with response as res:
                 assert res.status==200 and res.geturl()==live_url+canonical,(path,res.status,res.geturl())
                 for key,value in headers.items():assert res.headers.get(key)==value,(path,key,res.headers.get(key))
                 if target.suffix in (".wasm",".mjs",".js",".css",".html"):
@@ -58,7 +68,8 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
                 print("LIVE ASSET "+path+" "+str(len(data))+" "+hashlib.sha256(data).hexdigest(),flush=True)
         # Prevent an SPA fallback from delivering HTML in place of missing executable assets.
         try:
-            with urlopen(live_url+"/cad-reuse/dist/missing-lm-test.wasm",timeout=15) as res:
+            missing=Request(live_url+"/cad-reuse/dist/missing-lm-test.wasm",headers=LIVE_HEADERS)
+            with urlopen(missing,timeout=15) as res:
                 raise AssertionError(("missing asset unexpectedly served",res.status))
         except HTTPError as e:assert e.code==404,e.code
     class Handler(BaseHTTPRequestHandler):
