@@ -1,0 +1,300 @@
+[
+  {
+    "case": "three-empty-paper",
+    "route": "dxf-svg",
+    "expected": "accept",
+    "input_sha256": "879be0aca95efdf981d599acbd0099dd106c1b205a697ebe21bf7546dbfc7a18",
+    "actual": "accept",
+    "output_sha256": "c512a8566c07803ffc0c9dc62c2aa90dc8635f8a495699a380a46bf0f473d2b2",
+    "validation": "unverified",
+    "pass_": true,
+    "oracle": {
+      "errors": [],
+      "fixes": []
+    }
+  },
+  {
+    "case": "inactive-paper-text",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "1ca9b4d487c541ca44f71696af03d96bdafb1a40ed8f5dd9a0abbe9060f7d337",
+    "actual": "reject",
+    "error": {
+      "category": "unsupported",
+      "code": "PAPER_SPACE",
+      "message": "Drawings with paper-space geometry are outside this Lab route (PAPER_SPACE)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "model-ellipse",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "e386031d977c19d21d5790026a501a466b89cd89db4ee6e6653814d93dcd1c4b",
+    "actual": "reject",
+    "error": {
+      "category": "unsupported",
+      "code": "UNSUPPORTED_ENTITY",
+      "message": "The drawing contains an unsupported DXF entity (UNSUPPORTED_ENTITY)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "off-layer",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "de7150be4fcebdc243c43fd4e582ea045cd5616df594f5feafdbcc01042a8f0b",
+    "actual": "reject",
+    "error": {
+      "category": "unsupported",
+      "code": "LAYER_VISIBILITY_UNSUPPORTED",
+      "message": "The drawing contains hidden geometry or an undefined layer (LAYER_VISIBILITY_UNSUPPORTED)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "duplicate-owner",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "1417bc78dbe60b1c0016e1395c90ce9f7a637165e647f29dce6c93c196105998",
+    "actual": "reject",
+    "error": {
+      "category": "invalid-input",
+      "code": "DUPLICATE_FIELD",
+      "message": "Input could not be converted (DUPLICATE_FIELD)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "zero-padded-duplicate-handle",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "03756670e4f1eb1df7ac980727fc02876f307529f2b04dc12dce8b53db67beb2",
+    "actual": "reject",
+    "error": {
+      "category": "invalid-input",
+      "code": "LAYOUT_STRUCTURE",
+      "message": "The drawing has missing, inconsistent or ambiguous block/layout ownership (LAYOUT_STRUCTURE)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "unclosed-control",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "b1280fdf4b36668f5fe4a04645d920c6f6a4785061a1f02b6802c62851ab2a64",
+    "actual": "reject",
+    "error": {
+      "category": "invalid-input",
+      "code": "LAYOUT_STRUCTURE",
+      "message": "The drawing has missing, inconsistent or ambiguous block/layout ownership (LAYOUT_STRUCTURE)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "owner-after-subclass",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "fca90b29ac1fca43ae553a8195c3edc34791c50d94fe8707d3ab8792034cb5a3",
+    "actual": "accept",
+    "output_sha256": "410ad15759065797d034133d6140de4923a9e545b248dc8ee263b2b39d2ea332",
+    "validation": "unverified",
+    "pass_": false,
+    "oracle": {
+      "ezdxf_audit": {
+        "errors": [],
+        "fixes": []
+      },
+      "layouts": {
+        "Model": 4,
+        "Layout1": 0,
+        "QA_NAMED": 0
+      },
+      "cad_failure": "CAD application exit 53",
+      "log_sha256": "896a3b501fa1a5a13fdb0e1c317c02878420d1d18f438bef4e6e4d600aa3501d",
+      "diagnostics": [
+        "Unexpected DXF group code: 330",
+        "Invalid or incomplete DXF input -- drawing discarded.",
+        "ERROR: Something went wrong. ErrorStatus=53 (AcCoreConsole.cpp:1792)."
+      ]
+    }
+  },
+  {
+    "case": "duplicate-layout-link",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "aa9cf0a8c556762eef8538897ca5c98cce243d9afb4220a68f29807351655f81",
+    "actual": "reject",
+    "error": {
+      "category": "invalid-input",
+      "code": "DUPLICATE_FIELD",
+      "message": "Input could not be converted (DUPLICATE_FIELD)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "forward-boundary-line",
+    "route": "dxf-svg",
+    "expected": "accept",
+    "input_sha256": "2f83e1c691a6c11105218642f7f242cbbb5eeaa32c5bc7067512b85ee7416a55",
+    "actual": "accept",
+    "output_sha256": "ec891d55620fd8930e4cf837287f0ce1fe03958b3963463673591241a39f7e10",
+    "validation": "unverified",
+    "pass_": true,
+    "oracle": {
+      "errors": [],
+      "fixes": []
+    }
+  },
+  {
+    "case": "forward-over-limit",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "4b5048375c2e0754977acaab2b21d13eaa5f2ea2157846ef722324eb2f7bf410",
+    "actual": "reject",
+    "error": {
+      "category": "resource",
+      "code": "COORDINATE_LIMIT",
+      "message": "Input could not be converted (COORDINATE_LIMIT)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "metre-units",
+    "route": "dxf-svg",
+    "expected": "reject",
+    "input_sha256": "09bf572a79087c671a804e6433831846baabf0b065a879cf82f8e8e95fc90fe0",
+    "actual": "reject",
+    "error": {
+      "category": "unsupported",
+      "code": "UNITS_UNSUPPORTED",
+      "message": "DXF must declare millimetres or inches (UNITS_UNSUPPORTED)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "major-arcs-mm",
+    "route": "svg-dxf",
+    "expected": "accept",
+    "input_sha256": "5b2fab8207f2b61cf36994e125097f1d3414fbd83631ac98f08bdcc3866a9c06",
+    "actual": "accept",
+    "output_sha256": "ede0aa0c6d89c17b975c2711f6afafe49b4f666ced1598687e09c1984a17a5f7",
+    "validation": "unverified",
+    "pass_": true,
+    "oracle": {
+      "generated": {
+        "sha256": "ede0aa0c6d89c17b975c2711f6afafe49b4f666ced1598687e09c1984a17a5f7",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      },
+      "cad": {
+        "input_sha256": "ede0aa0c6d89c17b975c2711f6afafe49b4f666ced1598687e09c1984a17a5f7",
+        "readback_sha256": "a2802b8a28821273570fbf11f6a35653df266ec2632cbae91bc4a31e399112d1",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "ba181b00cd079e8c40c0e9856debe05b39f81d4ef40d8cdeb501cd4518fa7297"
+      },
+      "readback": {
+        "sha256": "a2802b8a28821273570fbf11f6a35653df266ec2632cbae91bc4a31e399112d1",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      }
+    }
+  },
+  {
+    "case": "major-arcs-mixed-units",
+    "route": "svg-dxf",
+    "expected": "accept",
+    "input_sha256": "275e9bf212dc23279a150ebae3a57b79a5b7c78206742f72bff2986dfe6fcbb3",
+    "actual": "accept",
+    "output_sha256": "88888bac7bf003f2efc01d069ce3cb0c5e5c7c06d82e5466402ad61bc184fec2",
+    "validation": "unverified",
+    "pass_": true,
+    "oracle": {
+      "generated": {
+        "sha256": "88888bac7bf003f2efc01d069ce3cb0c5e5c7c06d82e5466402ad61bc184fec2",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      },
+      "cad": {
+        "input_sha256": "88888bac7bf003f2efc01d069ce3cb0c5e5c7c06d82e5466402ad61bc184fec2",
+        "readback_sha256": "23853979dd448e9e43976bc30a0fc4a64840a5ebd2d621da0b2752c2c8254656",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "5b2bb00e194ba25dea8b96b039aba0705b9432920e0597c86a0a49604c8892fd"
+      },
+      "readback": {
+        "sha256": "23853979dd448e9e43976bc30a0fc4a64840a5ebd2d621da0b2752c2c8254656",
+        "audit_errors": 0,
+        "audit_fixes": 0
+      }
+    }
+  },
+  {
+    "case": "nonuniform-physical",
+    "route": "svg-dxf",
+    "expected": "reject",
+    "input_sha256": "9a1a739f0044be933b8c6f1045ed887502f862d058dcb7f99bc39ddcccf61b17",
+    "actual": "reject",
+    "error": {
+      "category": "invalid-input",
+      "code": "NONUNIFORM_SCALE",
+      "message": "Input could not be converted (NONUNIFORM_SCALE)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "hidden-group",
+    "route": "svg-dxf",
+    "expected": "reject",
+    "input_sha256": "d63ff3ded53c64362c1cfcf8307be7da71fdf130ca747c3901e05722e1b49eeb",
+    "actual": "reject",
+    "error": {
+      "category": "unsupported",
+      "code": "UNSUPPORTED_ATTRIBUTE",
+      "message": "Input could not be converted (UNSUPPORTED_ATTRIBUTE)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "clipped-major-arc",
+    "route": "svg-dxf",
+    "expected": "reject",
+    "input_sha256": "ce8ecc8f235b161a3a607e55bbcd5984f1fd94f82dbff28f3426246b924d333e",
+    "actual": "reject",
+    "error": {
+      "category": "invalid-input",
+      "code": "VIEWPORT_CLIPPING",
+      "message": "Input could not be converted (VIEWPORT_CLIPPING)."
+    },
+    "pass_": true
+  },
+  {
+    "case": "large-origin",
+    "route": "svg-dxf",
+    "expected": "accept",
+    "input_sha256": "50a90707206e69536322a08c76eb84c805a2668e8d6bb4b29315c6e437be6f73",
+    "actual": "accept",
+    "output_sha256": "2a40ae54669497ca22d8762117c82f8ed85f0fdf53adc276a89cab594e432c00",
+    "validation": "unverified",
+    "pass_": true,
+    "oracle": {
+      "audit": {
+        "errors": [],
+        "fixes": []
+      },
+      "start": [
+        0.0,
+        100.0,
+        0.0
+      ],
+      "end": [
+        100.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+]

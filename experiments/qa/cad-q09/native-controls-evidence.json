@@ -1,0 +1,163 @@
+{
+  "controls": [
+    {
+      "case": "geometry",
+      "source": {
+        "case": "geometry",
+        "dxf_sha256": "78465d1174603ed45228feff30357456a1759872aabda76acd54cefb1c309192",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "geometry",
+        "full_document_fidelity": false
+      },
+      "cad": {
+        "input_sha256": "78465d1174603ed45228feff30357456a1759872aabda76acd54cefb1c309192",
+        "readback_sha256": "e9eed2e993ce5e9f039c4234fc530ce573d74c7e5da805b54d143729020df332",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "2ea17be6e0945a322a6517b972f85fe5dce66c781efafd4d9c27c7e332d5e540"
+      },
+      "readback": {
+        "sha256": "e9eed2e993ce5e9f039c4234fc530ce573d74c7e5da805b54d143729020df332",
+        "audit_errors": [],
+        "audit_fixes": [],
+        "differences": [],
+        "fixture_check": {
+          "case": "geometry",
+          "dxf_sha256": "e9eed2e993ce5e9f039c4234fc530ce573d74c7e5da805b54d143729020df332",
+          "audit_errors": 0,
+          "audit_fixes": 0,
+          "status": "fixture-fields-match",
+          "coverage": "geometry",
+          "full_document_fidelity": false
+        },
+        "pass": true
+      }
+    },
+    {
+      "case": "ocs",
+      "source": {
+        "case": "ocs",
+        "dxf_sha256": "66440a2139c2ab56c6424895d3b956327b12f6d766f1c83b860a10e161c55176",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "ocs",
+        "full_document_fidelity": false
+      },
+      "cad": {
+        "input_sha256": "66440a2139c2ab56c6424895d3b956327b12f6d766f1c83b860a10e161c55176",
+        "readback_sha256": "3ef5ab7fe813536d3349b4ca61b28c7dacf06ef415f09e0643c903c891ff69c8",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "221e27a6de483ccac99413b4949f1bec1853ac0ba89e26177fd383c6d579a71a"
+      },
+      "readback": {
+        "sha256": "3ef5ab7fe813536d3349b4ca61b28c7dacf06ef415f09e0643c903c891ff69c8",
+        "audit_errors": [],
+        "audit_fixes": [],
+        "differences": [],
+        "fixture_check": {
+          "case": "ocs",
+          "dxf_sha256": "3ef5ab7fe813536d3349b4ca61b28c7dacf06ef415f09e0643c903c891ff69c8",
+          "audit_errors": 0,
+          "audit_fixes": 0,
+          "status": "fixture-fields-match",
+          "coverage": "ocs",
+          "full_document_fidelity": false
+        },
+        "pass": true
+      }
+    },
+    {
+      "case": "blocks",
+      "source": {
+        "case": "blocks",
+        "dxf_sha256": "ca00711b52ebcb6169bc9b86a1d98ff86a5cbef7f0b3001e37967078b63e9ec3",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "blocks",
+        "full_document_fidelity": false
+      },
+      "cad": {
+        "input_sha256": "ca00711b52ebcb6169bc9b86a1d98ff86a5cbef7f0b3001e37967078b63e9ec3",
+        "readback_sha256": "a22d6d686f68d9f3c707d24e33d3de48d4860a58c658cd8deb81748a9f4928a9",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "bf8cd961b6f820f944fa26c2e6203fca77bfcdccaf98595810728d9707e1056f"
+      },
+      "readback": {
+        "sha256": "a22d6d686f68d9f3c707d24e33d3de48d4860a58c658cd8deb81748a9f4928a9",
+        "audit_errors": [],
+        "audit_fixes": [],
+        "differences": [],
+        "fixture_check": {
+          "case": "blocks",
+          "dxf_sha256": "a22d6d686f68d9f3c707d24e33d3de48d4860a58c658cd8deb81748a9f4928a9",
+          "audit_errors": 0,
+          "audit_fixes": 0,
+          "status": "fixture-fields-match",
+          "coverage": "blocks",
+          "full_document_fidelity": false
+        },
+        "pass": true
+      }
+    },
+    {
+      "case": "paper_objects",
+      "source": {
+        "case": "paper_objects",
+        "dxf_sha256": "d20bf22d6bf46cb18abfdc51526113f80ca1e57ff31f580427dc33a4bc77a117",
+        "audit_errors": 0,
+        "audit_fixes": 0,
+        "status": "fixture-fields-match",
+        "coverage": "paper_objects",
+        "full_document_fidelity": false
+      },
+      "cad": {
+        "input_sha256": "d20bf22d6bf46cb18abfdc51526113f80ca1e57ff31f580427dc33a4bc77a117",
+        "readback_sha256": "f0b71b23a37aea3e1d34d4bbf22e46c27adbf8d8c4617b5f9be31afe32de14f2",
+        "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+        "application_version": "Version Number: X.118.0.0 (UNICODE)",
+        "application_exit": 0,
+        "log_sha256": "123c4eb907c982aacdb04c0c09c53589ba9814af31885bfae1c43287e0f2e6af"
+      },
+      "readback": {
+        "sha256": "f0b71b23a37aea3e1d34d4bbf22e46c27adbf8d8c4617b5f9be31afe32de14f2",
+        "audit_errors": [],
+        "audit_fixes": [],
+        "differences": [],
+        "fixture_check": {
+          "case": "paper_objects",
+          "dxf_sha256": "f0b71b23a37aea3e1d34d4bbf22e46c27adbf8d8c4617b5f9be31afe32de14f2",
+          "audit_errors": 0,
+          "audit_fixes": 0,
+          "status": "fixture-fields-match",
+          "coverage": "paper_objects",
+          "full_document_fidelity": false
+        },
+        "pass": true
+      }
+    }
+  ],
+  "negative": {
+    "sha256": "b6fa06b21b523860e804f415c5727ff4458d61021e9a8c1fb6c14773acdc7a93",
+    "audit_errors": [],
+    "audit_fixes": [],
+    "differences": [
+      {
+        "path": "$.spaces.Model[4].end[0]",
+        "source": 32.0,
+        "readback": 33.0
+      }
+    ],
+    "failure": "fixture semantic mismatch: geometry",
+    "pass": false
+  },
+  "wrong_hash_rejected": true
+}
