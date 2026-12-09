@@ -1,6 +1,6 @@
 # Feasibility and risk register
 
-Baseline 2026-12-09. Desk research only; no conversion engines installed or tested. Candidate selections are provisional.
+Baseline 2026-12-09. Desk research and synthetic DXF fixture baseline; no conversion engines installed or tested. Candidate selections are provisional.
 
 | Risk | Severity | Required evidence / mitigation |
 | --- | --- | --- |
@@ -39,3 +39,7 @@ Baseline 2026-12-09. Desk research only; no conversion engines installed or test
 - GPL: https://www.gnu.org/licenses/gpl-3.0.html
 
 Sources are starting points for pinned-version verification, not evidence that this project has implemented or passed tests. Record experiment results here or in linked milestone evidence when performed.
+
+## Experiment evidence
+
+- [M0 CAD fixture baseline](../experiments/cad/README.md): ezdxf baseline and changed-geometry rejection passed; WASM candidate package retrieval blocked by DNS. No DWG conversion verified.
