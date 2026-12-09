@@ -1,0 +1,27 @@
+name: M0 local converter UI qualification
+on:
+  push:
+    branches: ['lab/m0-wasm-probe']
+    paths:
+      - 'experiments/converter-ui/**'
+      - '.github/workflows/m0-converter-ui.yml'
+permissions:
+  contents: read
+jobs:
+  lab-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: experiments/converter-ui
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Test tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 playwright==1.57.0
+          .venv/bin/playwright install chromium
+      - name: Actual browser file workflow
+        run: timeout 90s .venv/bin/python test.py
