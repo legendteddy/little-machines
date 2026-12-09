@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Run inside hosted browser qualification; all pixels and outputs are synthetic/public-domain."""
 import argparse
+from base64 import b64decode
+from hashlib import sha256
 from io import BytesIO
 import json
 import math
@@ -202,7 +204,27 @@ def run(origin, flavor, photo, output):
         upload(encode(gray,"PNG"),"gray.png");target("jpeg")
         got=convert("jpeg",gray.size).convert("RGB")
         assert got.getpixel((170,20))==(170,170,170) or all(abs(v-170)<4 for v in got.getpixel((170,20)))
-        dxf=ezdxf.new("R2000");dxf.modelspace().add_line((0,0),(100,50))
+        # CC0 test-only profile: saucecontrol/Compact-ICC-Profiles, DisplayP3-v4.icc
+        # bdd84663061bc4ae95ca70decff54f581e27f702. Never served to the app or bundled as a dependency.
+        p3=b64decode("AAAB4GxjbXMEIAAAbW50clJHQiBYWVogB+IAAwAUAAkADgAdYWNzcE1TRlQAAAAAc2F3c2N0cmwAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1oYW5kwzc6zlf4VsuhS9h6V6sQYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKZGVzYwAAAPwAAAAiY3BydAAAASAAAAAid3RwdAAAAUQAAAAUY2hhZAAAAVgAAAAsclhZWgAAAYQAAAAUZ1hZWgAAAZgAAAAUYlhZWgAAAawAAAAUclRSQwAAAcAAAAAgZ1RSQwAAAcAAAAAgYlRSQwAAAcAAAAAgbWx1YwAAAAAAAAABAAAADGVuVVMAAAAGAAAAHABzAFAAMwAAbWx1YwAAAAAAAAABAAAADGVuVVMAAAAGAAAAHABDAEMAMAAAWFlaIAAAAAAAAPbWAAEAAAAA0y1zZjMyAAAAAAABDEIAAAXe///zJQAAB5MAAP2Q///7of///aIAAAPcAADAblhZWiAAAAAAAACD3wAAPb////+7WFlaIAAAAAAAAEq/AACxNwAACrlYWVogAAAAAAAAKDgAABEKAADIuXBhcmEAAAAAAAMAAAACZmkAAPKnAAANWQAAE9AAAApb")
+        assert sha256(p3).hexdigest()=="cb51de38e482ee974c0c76b9689e16aad04bad16e226fed2f30c842d15ff3a3d"
+        patch=Image.new("RGB",(48,48),(190,105,75))
+        p3_errors={}
+        for kind,fmt,options in [("png","PNG",{}),("jpeg","JPEG",{"quality":100,"subsampling":0})]:
+            tagged=encode(patch,fmt,icc_profile=p3,**options)
+            decoded=Image.open(BytesIO(tagged)).convert("RGB")
+            managed=ImageCms.profileToProfile(decoded,ImageCms.ImageCmsProfile(BytesIO(p3)),
+                                             ImageCms.createProfile("sRGB"),outputMode="RGB")
+            want=decoded if kind=="png" else managed
+            alternative=managed if kind=="png" else decoded
+            upload(tagged,"display-p3."+kind)
+            target("jpeg" if kind=="png" else "png")
+            got=convert("jpeg" if kind=="png" else "png",patch.size).convert("RGB")
+            sep=lambda a,b:sum(abs(v-w) for v,w in zip(a.getpixel((20,20)),b.getpixel((20,20))))
+            p3_errors[kind]={"expected_rgb_l1_delta":sep(got,want),"alternative_rgb_l1_delta":sep(got,alternative)}
+            assert sep(want,alternative)>14 and sep(got,want)<=6 and sep(got,want)<sep(got,alternative),(flavor,kind,p3_errors[kind])
+        print("RASTER_ICC",flavor,p3_errors,flush=True)
+        dxf=ezdxf.new("R2000");dxf.units=4;dxf.modelspace().add_line((0,0),(100,50))
         dxf.saveas(Path(temp)/"sample.dxf")
         page.goto(base)
         page.locator("#workspace").click()
@@ -213,7 +235,8 @@ def run(origin, flavor, photo, output):
         rows.nth(1).locator(".target").select_option("dxf-svg")
         batch_at=time.perf_counter()
         page.locator("#convert").click()
-        expect(page.locator("#queue-count")).to_contain_text("2 complete",timeout=20000)
+        try:expect(page.locator("#queue-count")).to_contain_text("2 complete",timeout=8000)
+        except AssertionError as failure:raise AssertionError(page.locator(".job-status").all_text_contents()) from failure
         batch_ms=round((time.perf_counter()-batch_at)*1000,1)
         with ZipFile(BytesIO(save("#download-zip","mixed.zip"))) as z:
             assert len(z.namelist())==2 and z.testzip() is None
@@ -307,7 +330,7 @@ def run(origin, flavor, photo, output):
                 "first_conversion":times[0],"subsequent_photo_conversion":times[1],
                 "entropy_conversion":times[-2],"mixed_2_file_batch_ms":batch_ms,
                 "resource":resource,"contrast_ratios":checks,"external_requests":len(external),
-                "exif_cases":8,"jpeg_profile_reference":"embedded sRGB only",
+                "exif_cases":8,"display_p3_patch":p3_errors,
                 "memory_bytes":None,"memory_note":"No comparable browser-process peak instrumentation."}
         print("RASTER_MATRIX "+json.dumps(result),flush=True)
         output.mkdir(parents=True,exist_ok=True)
