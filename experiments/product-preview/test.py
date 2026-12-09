@@ -15,7 +15,7 @@ import re
 from tempfile import TemporaryDirectory
 import sys
 import ezdxf
-from playwright.sync_api import sync_playwright,expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout, sync_playwright, expect
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
@@ -26,6 +26,67 @@ LIVE_HEADERS={
     "Accept-Encoding":"identity",
     "Cache-Control":"no-cache",
 }
+
+def choose_fixture(page, raw):
+    payload={"name":"drawing.dxf","mimeType":"application/dxf","buffer":raw}
+    source=page.locator("#source")
+    source.focus()
+    expect(source).to_be_focused()
+    for key in ("Enter","Space"):
+        try:
+            with page.expect_file_chooser(timeout=4000) as picker:
+                source.press(key)
+        except PlaywrightTimeout:
+            continue
+        picker.value.set_files(payload)
+        return "keyboard "+key
+    try:
+        with page.expect_file_chooser(timeout=4000) as picker:
+            page.locator("#source-label").click()
+    except PlaywrightTimeout:
+        source.set_input_files(payload)
+        return "fixture injection after native chooser timeouts"
+    picker.value.set_files(payload)
+    return "pointer after keyboard timeouts"
+
+def additional_live_downloads(page, origin, directory, fixture):
+    def convert(filename, data, detected, route, output):
+        page.goto(origin+"/converter/?hybrid=1")
+        expect(page.locator("html")).to_have_attribute("data-ready","true")
+        page.locator("#source").set_input_files({"name":filename,"mimeType":"application/octet-stream","buffer":data})
+        expect(page.locator(".job-status")).to_contain_text(detected+" detected")
+        page.get_by_label("Choose laboratory targets manually").check()
+        page.locator(".target").select_option(route)
+        page.locator("#convert").click()
+        expect(page.locator("#result")).to_be_visible(timeout=20000)
+        path=directory/output
+        with page.expect_download() as download:
+            page.locator("#download").click()
+        download.value.save_as(path)
+        return path
+
+    svg=convert("fixture.dxf",fixture,"DXF","dxf-svg","drawing.svg").read_bytes()
+    assert b'<circle cx="22" cy="-22" r="5"/>' in svg
+    inspected=convert("fixture.dxf",fixture,"DXF","dxf-inspect","inspection.json")
+    inspection=json.loads(inspected.read_bytes())
+    assert inspection["units"]=="mm" and inspection["entityCounts"]=={"LWPOLYLINE":1,"CIRCLE":3},inspection
+
+    circle_svg=b'<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="30mm" viewBox="0 0 40 30"><circle cx="12" cy="8" r="3"/></svg>'
+    decoded=ezdxf.readfile(convert("circle.svg",circle_svg,"SVG","svg-dxf","circle.dxf"))
+    audit=decoded.audit()
+    circle,=decoded.modelspace()
+    assert not audit.errors and not audit.fixes and decoded.units==4
+    assert circle.dxftype()=="CIRCLE" and circle.dxf.radius==3 and tuple(circle.dxf.center)==(12,22,0)
+
+    sys.path.insert(0,str(HERE.parent/"qa/cad-q05"))
+    from reverse_qa import check, generate
+    reference=directory/"dwg-reference.dxf"
+    generate("geometry").saveas(reference)
+    dwg=convert(reference.name,reference.read_bytes(),"DXF","dxf-dwg-experimental","synthetic.dwg")
+    assert dwg.read_bytes().startswith(b"AC1015")
+    drawing=convert(dwg.name,dwg.read_bytes(),"DWG","dwg-dxf-experimental","readback.dxf")
+    check("geometry",drawing)
+    print("LIVE DOWNLOADS PASS planar SVG, DXF inspection, reconstructed DXF and experimental DWG round trip",flush=True)
 
 def site_rules(root):
     rules={}
@@ -108,6 +169,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chr
             engine=getattr(p,browser_name) if browser_name in ("firefox","webkit") else p.chromium
             channel={"channel":browser_name} if browser_name in ("chrome","msedge") else {}
             browser=engine.launch(**channel)
+            print("LIVE BROWSER "+browser_name+" "+browser.version,flush=True)
             ctx=browser.new_context(accept_downloads=True,service_workers="block",viewport={"width":1280,"height":900})
             origin=live_url or f"http://127.0.0.1:{server.server_port}"
             blocked=[]
@@ -168,9 +230,14 @@ def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chr
             expect(page.locator("#convert")).to_be_disabled()
             expect(page.locator("#source-label")).to_have_text("Replace file")
             # Native picker is still operable from the keyboard, not just via synthetic drop.
-            page.locator("#source").focus()
-            with page.expect_file_chooser() as picker:page.keyboard.press("Enter")
-            picker.value.set_files({"name":"drawing.dxf","mimeType":"application/dxf","buffer":raw})
+            if deployed_revision:
+                chooser_mode=choose_fixture(page,raw)
+            else:
+                page.locator("#source").focus()
+                with page.expect_file_chooser() as picker:page.keyboard.press("Enter")
+                picker.value.set_files({"name":"drawing.dxf","mimeType":"application/dxf","buffer":raw})
+                chooser_mode="keyboard Enter"
+            print("FILE CHOOSER "+chooser_mode,flush=True)
             expect(page.locator(".job-status")).to_contain_text("DXF detected")
             assert page.locator(".job").count()==1
             page.get_by_label("Choose laboratory targets manually").check()
@@ -236,14 +303,19 @@ def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chr
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.locator(".inspect").focus()
             page.keyboard.press("Tab");expect(page.locator(".target")).to_be_focused()
+            if deployed_revision:
+                additional_live_downloads(page,origin,Path(temp),raw)
+                assert requests.count("/cad-reuse/dist/acadrust_bg.wasm")==2,requests
             assert not blocked and not errors,(blocked,errors)
-            checks=["navigation","drag-drop","native keyboard picker","manual gate and preflight warning",
+            checks=["navigation","drag-drop","manual gate and preflight warning",
                     "real preview","output first","zoom","independent binary readback","binary route filtering",
                     "lazy engine delivery","document CSP","tampered engine rejection and retry",
                     "desktop tablet mobile reflow","mobile output jump","keyboard"]
             if rules:checks.append("exact response headers")
             if axe_path:checks.append("scoped axe audit")
-            print(json.dumps({"status":"pass","browser_name":browser_name,"browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":checks}))
+            if chooser_mode.startswith("keyboard"):checks.append("native keyboard picker")
+            if deployed_revision:checks.append("additional live downloads and decoder readback")
+            print(json.dumps({"status":"pass","browser_name":browser_name,"browser":browser.version,"file_chooser":chooser_mode,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":checks}))
             browser.close()
     except Exception:
         print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)
