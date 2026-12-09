@@ -286,3 +286,52 @@ These ten concepts are exploratory, not individually approved for development. D
 ## Next discovery work (proposed)
 
 Generate more distinctive experience concepts across broad interests; shortlist by delight, usefulness, uniqueness, browser feasibility, verification burden and reuse potential. For promising candidates, define an end-to-end interaction, concrete outcome, smallest meaningful vertical slice and differentiating evidence before requesting admission. Avoid bulk scaffolding or a collection of generic utilities. Do not alter the current CAD assignment or roadmap based on interest selections alone.
+
+## Evidence-led portfolio reselection (2026-12-09)
+
+Owner requested selection based on global data, not personal preferences. This supersedes preference-led rankings and any implication that all 200 ideas deserve development. The inventory remains available. Seven families are provisional discovery/navigation labels, not architectural silos.
+
+Proposed evaluation weights: demand evidence 25%, differentiation 25%, local feasibility 20%, repeat use/engagement 15%, maintenance sustainability 10%, engine reuse 5%. These are judgement weights, not measured demand or calculated scores. No worldwide keyword-volume study, representative user interviews, cohort retention, competitor hands-on benchmark or device benchmark performed in this initial desk study. Do not confuse market size with obtainable users.
+
+### Evidence snapshot and competitive constraints
+
+- Canva 2025 review: 260M monthly users reported; design reach, not evidence for procedural art specifically. https://www.canva.com/newsroom/news/canva-2025-wrap/
+- Autodesk November 2025: 100M cumulative Tinkercad users, not active users. https://adsknews.autodesk.com/en/news/150m-students-educators/
+- Scratch Foundation 2024 report: billionth project, 21.5M new users; creative learning signal, not a forecast. https://annualreport.scratchfoundation.org/
+- Adobe August 2025: over 3 trillion PDFs in circulation (stock estimate). https://news.adobe.com/news/2025/08/acrobat-studio-delivers-new-ai-powered-home-for-productivity-creativity
+- Newzoo 2026 forecast: $213.9B global gaming revenue; broad context only, no proof of puzzle/sandbox demand for this project. https://newzoo.com/articles/2026-global-games-market-key-numbers
+- World Bank: SMEs roughly 90% of businesses globally; population context, not software usage. https://www.worldbank.org/ext/en/topic/competitiveness/small-and-medium-enterprises-smes-finance
+- n8n December 2026 review: insights from 1.7M builders; automation adoption signal, not local workflow demand specifically. https://blog.n8n.io/what-1-7million-builders-taught-us-about-automation-at-work-in-2026/
+- ACFE 2026 report covers 143 countries/territories; proactive monitoring and management controls associated with stronger outcomes. Does not justify automated fraud accusations. https://www.acfe.com/fraud-resources/report-to-the-nations
+- PhET reports worldwide use of its STEM simulations by tens of millions of teachers and students annually. https://phet.colorado.edu/bs/partnerships
+- Local-processing competition exists: VERT https://github.com/VERT-sh/vert ; Squoosh https://github.com/GoogleChromeLabs/squoosh ; CyberChef https://github.com/gchq/CyberChef . Private/free alone is not a defensible advantage.
+- Direct experience comparators: MakerCase https://www.makercase.com/about ; Algodoo https://www.algodoo.com/what-is-it/ ; BeepBox https://www.beepbox.co/3_0/ ; local PDF comparison/editing https://pdf.dag.io/compare . These establish feasibility precedents/competition, not unmet demand or equivalence.
+
+### Proposed shortlist (12 applications)
+
+Each candidate must pass owner admission before implementation, including competitor comparison, real task/user evidence, minimal end-to-end prototype, local resource/quality checks and licence review. Feature lists below are selective initial scope; no obligation to implement the entire original inventory.
+
+| Family | Candidate | Initial experience and feature bundle | Differentiation hypothesis / limits | Priority |
+| --- | --- | --- | --- | --- |
+| Workshop | Universal Converter (approved existing app) | Detect, preview, batch convert, compress, validate, export with records; CAD first | Fidelity-aware conversion; preserve current release gates; broad conversion security/codec qualification | 0 |
+| Workshop | Make Anything | Parametric boxes, organisers, folded/flat objects; live dimensions, material constraints, printable templates, SVG/DXF output | One flow from idea to verifiable physical artifact; not a generic 3D CAD editor; fabrication assumptions explicit | 2 |
+| Workshop | Fabrication Planner | Imported parts, nesting, cutlist, offcuts, yield and costs | Explainable material savings; separate from designing objects; existing nesting repository remains independent unless approved | 3 |
+| Studio | Pattern Studio | Procedural patterns, vector paths, typography compositions, repeat tiles, colour palettes and high-resolution/vector export | Editable seeds and controls, not a Canva clone or prompt-image generator; accessibility and print dimensions checked | 2 |
+| Studio | Sound Garden | Original procedural sound, rhythm, melody, shape-to-sound interaction, WAV/project export | Immediate playable exploration without cloud models; not a full DAW; narrower demand evidence | 4 |
+| Laboratory | Invention Lab | Build 2D mechanisms, run/pause/step, graphs of forces/motion, challenges, experiment export | Construction and explanation combined; educational approximations, not engineering certification | 3 |
+| Laboratory | Systems Lab | Seeded simulations of traffic, queues, epidemics as abstract models, ecosystems and resource flows; compare runs | Adjustable assumptions and reproducibility rather than predictions; start with queue/traffic models, independently test equations | 3 |
+| Playground | Puzzle Foundry | Generate, design, solve and print mazes and logic puzzles, difficulty checks, seeded challenges | Solver-backed uniqueness for supported puzzles; immediate repeat use; not a multiplayer platform | 2 |
+| Detective Bureau | Document Detective | Compare documents/images, locate changes, extract text, show source evidence, review redaction/metadata cleaning | Private review with traceable findings; start with text PDF/structured files; secure redaction requires independent leak testing | 1 |
+| Detective Bureau | Data Detective | Import tabular data, profile, duplicate/consistency checks, formula/reference inspection, anomaly explanations and reviewed corrected exports | Evidence-first verification, not fraud diagnosis; common tabular inputs first, complex workbook fidelity later | 2 |
+| Strategy Room | What If? | Personal/business scenario models, decision criteria, cash-flow and break-even, sensitivity and resource constraints; export assumptions | Interactive consequence comparison; no financial advice or false forecasting precision; start with one model family | 3 |
+| Machine Room | Workflow Studio | Connect qualified local operations; preview, branch, validate, batch, import/export recipes and processing records | Cross-app reuse and predictable execution; not general cloud SaaS integration or autonomous background agents; gated on mature operations and M6 | 4 |
+
+Priority 0 is current authorised converter work; 1 is strongest proposed next professional candidate; 2 early candidates to validate and select from (not simultaneous commitments); 3 later dependent candidates; 4 deferred until evidence/prerequisites justify. No change to M0–M6 roadmap, release registry, implementation assignment or owner approval boundaries. Preserve M3 local agent interfaces and M4 admission before second app. No public AI plugin work.
+
+### Shared engine hypotheses
+
+Existing file/operation/worker/report foundation → converter and future apps. Geometry and units → CAD, parametric designs, nesting, print. Document parsing/rendering and targeted OCR → converter and document review. Tabular data + statistics → data detective, decision models and workflows. Canvas/SVG + seeded generation → patterns, puzzles and simulations; audio processing shared with audio conversion if justified. Numerical simulation → lab and scenario models; constraint algorithms → nesting, puzzles and planning. Extract modules only when actual reuse warrants it; lazy-load per app, bound resources and do not prebuild empty monorepo packages. Explicit project import/export, ephemeral handoff; no persistent account or server assumptions.
+
+### Deprioritised / merged
+
+No standalone generic planner, note app, habit tracker, password generator, calculator collection, code formatter, presentation clone, full CAD suite, full office suite, accounting system, general-purpose DAW, cloud automation competitor, massive world simulator or multiplayer game. Their useful capabilities may be embedded in a coherent experience, or remain backlog. Broad file conversion remains approved; archive, compression and metadata features belong in converter where justified, not separate micro-apps. All other feature interests retained, not admitted. Validate actual search interest across geographies/languages, competitor gaps and real user task completion before admitting any additional app. Compare smallest useful workflows rather than claiming first-mover uniqueness. Preserve open-source/licensing, static-only processing, no video conversion, no ads or quotas, explicit review, safe export and original preservation.
