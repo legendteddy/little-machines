@@ -39,7 +39,7 @@ try{
   return new Promise((ok,fail)=>{
    const w=window.worker;
    const t=setTimeout(()=>{w.terminate();fail(Error('Conversion timeout'));},20000);
-   w.onmessage=({data})=>{clearTimeout(t);if(data.kind!=='converted')fail(Error(JSON.stringify(data)));else ok(Array.from(data.output));};
+   w.onmessage=({data})=>{if(data.kind==='started')return;clearTimeout(t);if(data.kind!=='converted')fail(Error(JSON.stringify(data)));else ok(Array.from(data.output));};
    w.onerror=e=>{clearTimeout(t);fail(Error(e.message));};
    w.postMessage(bytes,[bytes]);
   });
