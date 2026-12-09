@@ -4,7 +4,7 @@ Read docs/PROJECT.md, docs/ARCHITECTURE.md, docs/ROADMAP.md and docs/FEASIBILITY
 
 ## Responsibilities and execution
 
-- Owner sets product direction and approves consequential changes. Codex implements, tests and documents; ChatGPT coordinates and independently reviews where supported. Do not claim delegation or verification that did not happen.
+- Owner sets product direction and approves consequential changes. ChatGPT is the primary development and execution agent, responsible for architecture, implementation, testing, documentation and coordination using available tools. Codex is an optional fallback only when a concrete technical blocker or specialised need makes its involvement necessary; do not delegate routinely or make Codex a development dependency. Use independent verification where available and distinguish self-review from independent review. Do not claim delegation, execution or verification that did not happen.
 - Work on a bounded milestone or issue. Use isolated branches/worktrees when parallel work is necessary; avoid overlapping ownership. Never force-push, delete existing work, change licence, incur expenses or deploy without appropriate authorisation.
 - Independently resolve routine reversible decisions and correct clear in-scope errors. Escalate genuine product, security, licence, privacy or cost decisions.
 - Start with reproducible feasibility experiments, not an expansive monorepo scaffold. Extract shared modules only when a second real consumer justifies them. Pin dependencies and document exact versions, source and licence.
