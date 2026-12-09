@@ -44,6 +44,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 
 24. Risk-based release maturity at application and capability level: Lab, Preview, Stable and Archived. Public experimental access is optional, explicitly labelled and subject to security, privacy, licensing and deployment approval. Stable status requires documented independent validation. Experimental capabilities must not be silently selected by Smart Mode.
 
+25. Professional traceability and reproducibility: optional human-readable and machine-readable processing records with file checksums, engine versions, resolved settings, route, validation evidence, warnings and identified changes. Reproduce operations where deterministic execution is supported; no guarantee of identical outputs otherwise. Reports remain local and are not persistently stored by default.
+
 ## Application admission test
 
 Real problem and identifiable users; meaningful advantage; domain-informed UX; local feasibility; licence/security review; demonstrable quality; maintainability; interoperable interfaces. Do not build a new app solely because technology exists.

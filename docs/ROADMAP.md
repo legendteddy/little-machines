@@ -41,4 +41,5 @@ Apply maturity separately to applications and operation/version/runtime combinat
 - No input overwrite, no file-content network transfer, bounded resource usage, functioning cancellation and errors.
 - Agent operations tested with actual clients, schemas and authorised paths; manifest matches implementations.
 - Accurate documentation, accessible UI, no placeholder functionality, no misleading claims.
+- Applicable processing records report actual engine/settings, file identities, validation outcomes and limitations; test local-only export, schema conformance and reproducibility within documented deterministic scope.
 - Deployment and package publishing require approval; no indefinite recurring tasks.
