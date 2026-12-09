@@ -42,4 +42,5 @@ Apply maturity separately to applications and operation/version/runtime combinat
 - Agent operations tested with actual clients, schemas and authorised paths; manifest matches implementations.
 - Accurate documentation, accessible UI, no placeholder functionality, no misleading claims.
 - Applicable processing records report actual engine/settings, file identities, validation outcomes and limitations; test local-only export, schema conformance and reproducibility within documented deterministic scope.
+- For operations offering proactive corrections, test confirmed versus suspected errors, permitted versus consequential changes, original-file preservation, approval boundaries and correction reports; verify results independently where feasible.
 - Deployment and package publishing require approval; no indefinite recurring tasks.

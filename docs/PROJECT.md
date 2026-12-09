@@ -46,6 +46,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 
 25. Professional traceability and reproducibility: optional human-readable and machine-readable processing records with file checksums, engine versions, resolved settings, route, validation evidence, warnings and identified changes. Reproduce operations where deterministic execution is supported; no guarantee of identical outputs otherwise. Reports remain local and are not persistently stored by default.
 
+26. Adaptive proactive assistance: detect and diagnose domain-specific problems, recommend relevant improvements, automatically correct explicitly permitted low-risk errors in derived outputs, and verify and report corrections. Require approval for consequential or uncertain changes, preserve originals, prefer reliable algorithms, and avoid intrusive or repetitive suggestions.
+
 ## Application admission test
 
 Real problem and identifiable users; meaningful advantage; domain-informed UX; local feasibility; licence/security review; demonstrable quality; maintainability; interoperable interfaces. Do not build a new app solely because technology exists.
