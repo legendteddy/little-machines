@@ -73,3 +73,9 @@ jobs:
               echo "ENGINE FAILED: $version"
             fi
           done
+      - name: Diagnose raw spline geometry and separate repair roundtrip
+        run: |
+          for version in 2000 2013 2018; do
+            .venv/bin/python diagnose_paired.py "pairs/example_$version.dxf" "pairs/converted_$version.dxf" "pairs/repaired_$version.dxf"
+            .venv/bin/python compare_paired.py "pairs/example_$version.dxf" "pairs/repaired_$version.dxf"
+          done
