@@ -1,10 +1,10 @@
 """Actual browser file input/download integration; no production hosting."""
-import hashlib, io, json, tempfile
+import hashlib, io, json, tempfile, re
 from pathlib import Path
 from threading import Thread
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 import ezdxf
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 ROOT=Path(__file__).resolve().parent.parent
 paths={ '/':('converter-ui/index.html','text/html'),'/style.css':('converter-ui/style.css','text/css'),'/app.mjs':('converter-ui/app.mjs','text/javascript'),'/worker.mjs':('converter-ui/worker.mjs','text/javascript'),'/dxf-svg/dxf-svg.mjs':('dxf-svg/dxf-svg.mjs','text/javascript'),'/svg-dxf/svg-dxf.mjs':('svg-dxf/svg-dxf.mjs','text/javascript')}
 requests=[]
@@ -53,7 +53,7 @@ try:
         circle,=d.modelspace();assert circle.dxf.radius==5 and d.units==4
         print('PASS SVG to DXF actual download and independent audit')
         page.locator('#source').set_input_files({'name':'bad.svg','mimeType':'image/svg+xml','buffer':b'<script/>'})
-        page.click('#convert');page.wait_for_function("document.querySelector('#status').textContent.startsWith('Rejected:')")
+        page.click('#convert');expect(page.locator('#status')).to_have_text(re.compile(r'^Rejected:'))
         assert page.locator('#result').is_hidden() and not page.locator('#download').get_attribute('href')
         print('PASS invalid input and stale output removal')
         page.locator('#source').set_input_files({'name':'ok.svg','mimeType':'image/svg+xml','buffer':svg})
