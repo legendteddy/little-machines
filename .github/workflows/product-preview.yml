@@ -1,15 +1,16 @@
 name: Product preview (isolated)
 on:
   push:
-    branches: ['agents/product-preview']
+    branches: ['agents/product-preview', 'codex/little-machines-live-compatibility']
     paths-ignore: ['experiments/product-preview/deploy-request.json']
 permissions:
   contents: read
 concurrency:
-  group: little-machines-product-preview
+  group: little-machines-product-preview-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   browser:
+    if: github.ref == 'refs/heads/agents/product-preview'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -60,3 +61,30 @@ jobs:
           path: /tmp/product-screenshots/*.png
           retention-days: 7
           if-no-files-found: warn
+  live-browser:
+    if: github.ref == 'refs/heads/codex/little-machines-live-compatibility'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, msedge, firefox, webkit]
+    env:
+      BROWSER: ${{ matrix.browser }}
+      DEPLOYED_REVISION: ee3bbc0f1bd9fc89fc96edb0cdd98e4bc367389d
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install the pinned test tools on the hosted runner
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/product-venv
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
+          case "$BROWSER" in
+            chrome) command -v google-chrome || /tmp/product-venv/bin/playwright install --with-deps chrome ;;
+            msedge) command -v microsoft-edge || /tmp/product-venv/bin/playwright install --with-deps msedge ;;
+            *) /tmp/product-venv/bin/playwright install --with-deps "$BROWSER" ;;
+          esac
+      - name: Exercise the exact public preview in the selected browser
+        run: /tmp/product-venv/bin/python experiments/product-preview/test.py --live-url https://little-machines-651.pages.dev --deployed-revision "$DEPLOYED_REVISION" --browser "$BROWSER"

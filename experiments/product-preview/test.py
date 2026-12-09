@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
+import re
 from tempfile import TemporaryDirectory
 import sys
 import ezdxf
@@ -19,10 +20,9 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
 
-def main(root, screenshots=None, axe_path=None, live_url=None):
-    requests=[]
-    errors=[]
-    tamper_asset=False
+LIVE_URL="https://little-machines-651.pages.dev"
+
+def site_rules(root):
     rules={}
     for line in (root/"_headers").read_text(encoding="ascii").splitlines():
         if line.startswith("/"):
@@ -37,9 +37,22 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
     assert set(rules)==expected_paths
     for path,headers in rules.items():
         assert headers=={"Content-Security-Policy":CSP.replace("connect-src 'none'","connect-src 'self'") if path=="/cad-reuse/asset-loader.worker.mjs" else CSP,"X-Content-Type-Options":"nosniff"},path
+    return rules
+
+def main(root, screenshots=None, axe_path=None, live_url=None, browser_name="chromium", deployed_revision=None):
+    requests=[]
+    errors=[]
+    tamper_asset=False
+    rules=site_rules(root) if root else {}
     if live_url:
         # Verify exact served bytes and response policies against the locally tested candidate.
-        assert live_url=="https://little-machines-651.pages.dev",live_url
+        assert live_url==LIVE_URL,live_url
+        if deployed_revision:
+            url=live_url+"/licenses/BUILD-SOURCE.txt"
+            with urlopen(Request(url,headers={"Cache-Control":"no-cache"}),timeout=20) as response:
+                assert response.status==200 and response.geturl()==url
+                assert "Exact source commit: "+deployed_revision in response.read(65536).decode("utf-8").splitlines()
+            print("LIVE BROWSER REVISION "+deployed_revision,flush=True)
         for path,headers in rules.items():
             canonical=path[:-10] if path.endswith("/index.html") else (path[:-5] if path=="/404.html" else path)
             rel=path.lstrip("/")
@@ -86,7 +99,9 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
     if server:Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as p,TemporaryDirectory() as temp:
-            browser=p.chromium.launch()
+            engine=getattr(p,browser_name) if browser_name in ("firefox","webkit") else p.chromium
+            channel={"channel":browser_name} if browser_name in ("chrome","msedge") else {}
+            browser=engine.launch(**channel)
             ctx=browser.new_context(accept_downloads=True,service_workers="block",viewport={"width":1280,"height":900})
             origin=live_url or f"http://127.0.0.1:{server.server_port}"
             blocked=[]
@@ -216,7 +231,13 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             page.locator(".inspect").focus()
             page.keyboard.press("Tab");expect(page.locator(".target")).to_be_focused()
             assert not blocked and not errors,(blocked,errors)
-            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit"]}))
+            checks=["navigation","drag-drop","native keyboard picker","manual gate and preflight warning",
+                    "real preview","output first","zoom","independent binary readback","binary route filtering",
+                    "lazy engine delivery","document CSP","tampered engine rejection and retry",
+                    "desktop tablet mobile reflow","mobile output jump","keyboard"]
+            if rules:checks.append("exact response headers")
+            if axe_path:checks.append("scoped axe audit")
+            print(json.dumps({"status":"pass","browser_name":browser_name,"browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":checks}))
             browser.close()
     except Exception:
         print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)
@@ -225,8 +246,16 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
         if server:server.shutdown();server.server_close()
 if __name__=="__main__":
     p=argparse.ArgumentParser()
-    p.add_argument("site",type=Path)
+    p.add_argument("site",type=Path,nargs="?")
     p.add_argument("--screenshots",type=Path)
     p.add_argument("--axe",type=Path)
     p.add_argument("--live-url")
-    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None)
+    p.add_argument("--browser",choices=["chromium","chrome","msedge","firefox","webkit"],default="chromium")
+    p.add_argument("--deployed-revision")
+    a=p.parse_args()
+    if a.deployed_revision:
+        if a.site or a.live_url!=LIVE_URL or not re.fullmatch("[0-9a-f]{40}",a.deployed_revision):
+            p.error("--deployed-revision requires the approved live URL and a full revision")
+    elif a.site is None:
+        p.error("the assembled site is required for static asset comparison")
+    main(a.site.resolve() if a.site else None,a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None,a.browser,a.deployed_revision)
