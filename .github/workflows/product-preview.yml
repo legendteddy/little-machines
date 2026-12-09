@@ -71,7 +71,7 @@ jobs:
         browser: [chrome, msedge, firefox, webkit]
     env:
       BROWSER: ${{ matrix.browser }}
-      DEPLOYED_REVISION: ee3bbc0f1bd9fc89fc96edb0cdd98e4bc367389d
+      DEPLOYED_REVISION: 005354aac8418ac8b6885d9f1cc43b88d2e17fc5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

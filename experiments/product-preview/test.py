@@ -58,7 +58,12 @@ def additional_live_downloads(page, origin, directory, fixture):
         page.get_by_label("Choose laboratory targets manually").check()
         page.locator(".target").select_option(route)
         page.locator("#convert").click()
-        expect(page.locator("#result")).to_be_visible(timeout=20000)
+        expect(page.locator("#result").or_(page.locator("#failure-report"))).to_be_visible(timeout=20000)
+        if page.locator("#failure-report").is_visible():
+            with page.expect_download() as failure:
+                page.locator("#failure-report").click()
+            record=json.loads(failure.value.path().read_bytes())
+            raise AssertionError(f"{route} failed for the synthetic {detected} fixture: {record['error']}")
         path=directory/output
         with page.expect_download() as download:
             page.locator("#download").click()
@@ -71,7 +76,8 @@ def additional_live_downloads(page, origin, directory, fixture):
     inspection=json.loads(inspected.read_bytes())
     assert inspection["units"]=="mm" and inspection["entityCounts"]=={"LWPOLYLINE":1,"CIRCLE":3},inspection
 
-    circle_svg=b'<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="30mm" viewBox="0 0 40 30"><circle cx="12" cy="8" r="3"/></svg>'
+    circle_svg=(b'<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="30mm" viewBox="0 0 40 30" '
+                b'fill="none" stroke="black" stroke-width="0.15"><circle cx="12" cy="8" r="3"/></svg>')
     decoded=ezdxf.readfile(convert("circle.svg",circle_svg,"SVG","svg-dxf","circle.dxf"))
     audit=decoded.audit()
     circle,=decoded.modelspace()
