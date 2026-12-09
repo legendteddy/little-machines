@@ -66,11 +66,19 @@ def package(dest):
             "experiments/cad-reuse/craft/Cargo.toml","experiments/cad-reuse/craft/Cargo.lock","experiments/cad-reuse/craft/src",
             "experiments/cad-reuse/acadrust/Cargo.toml","experiments/cad-reuse/acadrust/Cargo.lock","experiments/cad-reuse/acadrust/src",
             "experiments/converter-ui/index.html","experiments/converter-ui/style.css","experiments/converter-ui/app.mjs",
+            "experiments/converter-ui/zip.mjs",
             "experiments/converter-ui/worker.mjs","experiments/converter-ui/operations.mjs","experiments/converter-ui/svg-output.mjs",
             "experiments/converter-ui/dxf-inspect.mjs","experiments/converter-ui/qa-q03/build-identity.mjs",
             "experiments/dxf-svg/dxf-svg.mjs","experiments/svg-dxf/svg-dxf.mjs"
         ]
         subprocess.run(["git","archive","--format=zip","--output="+str(dest/"little-machines-source.zip"),head,*source_paths],cwd=ROOT,check=True)
+        # Fail closed if a newly served source file was omitted from the source bundle.
+        served=runpy.run_path(str(BASE/"lab_server.py"))["PATHS"]
+        required={p.relative_to(ROOT).as_posix() for p,_ in served.values()
+                  if not p.is_relative_to(BASE/"dist")}
+        with zipfile.ZipFile(dest/"little-machines-source.zip") as bundle:
+            omitted=required-set(bundle.namelist())
+            assert not omitted,("Missing served source files",sorted(omitted))
         # Retain actual unmodified archives of registry packages, verified against Cargo.lock.
         registry=work/"registry";registry.mkdir()
         rows=[]
