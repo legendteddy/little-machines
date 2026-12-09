@@ -11,7 +11,7 @@ concurrency:
 jobs:
   evaluate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 22
+    timeout-minutes: 28
     env:
       CARGO_BUILD_JOBS: '2'
       CARGO_NET_RETRY: '0'
@@ -21,12 +21,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup and hash-check existing reference inputs
+        id: setup
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
           rustup run 1.100.0 rustc --version
           python3 -m venv /tmp/reuse-venv
-          /tmp/reuse-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          /tmp/reuse-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0
+          /tmp/reuse-venv/bin/pip freeze
           bash experiments/qa/ci-q06/fetch-trace-inputs.sh
           base=https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data
           input=experiments/hardened-cad/qa-q02/local
@@ -36,11 +38,23 @@ jobs:
             test "$(git hash-object --no-filters "$input/$name.dxf")" = "$hash"
             sha256sum "$input/$name.dxf"
           done
+      - name: Reconcile locked registry archive with claimed upstream Git source
+        id: identity
+        run: |
+          timeout 120s cargo +1.100.0 fetch --locked --manifest-path experiments/cad-reuse/acadrust/Cargo.toml
+          git init -q /tmp/acadrust-git
+          git -C /tmp/acadrust-git remote add origin https://github.com/hakanaktt/acadrust.git
+          timeout 90s git -C /tmp/acadrust-git fetch --depth=1 origin 468b9d8e317755209020d5d3f2f1c8a76210c47f
+          git -C /tmp/acadrust-git checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/acadrust-git rev-parse HEAD)" = 468b9d8e317755209020d5d3f2f1c8a76210c47f
+          crate=$(find "${CARGO_HOME:-$HOME/.cargo}/registry/cache" -name acadrust-0.6.9.crate -print -quit)
+          python3 experiments/cad-reuse/identity.py "$crate" /tmp/acadrust-git
       - name: acadrust 0.6.9 locked native build
         id: acad
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: experiments/cad-reuse/acadrust
         run: |
-          timeout 360s cargo +1.100.0 build --release --locked
+          timeout 360s cargo +1.100.0 build --release --locked --offline
           sha256sum target/release/lm-acadrust-probe
           wc -c target/release/lm-acadrust-probe
       - name: Build existing pinned independent DWG decoder
@@ -54,37 +68,64 @@ jobs:
           test "$(git -C /tmp/libdxfrw rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
           cmake -S /tmp/libdxfrw -B /tmp/decoder -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
           timeout 300s cmake --build /tmp/decoder -j2
+          sha256sum /tmp/decoder/dwg2dxf/dwg2dxf
       - name: acadrust native actual conversion and independent validation
         if: ${{ !cancelled() && steps.acad.outcome == 'success' }}
         run: |
           decoder=$(find /tmp/decoder -type f -name dwg2dxf -executable -print -quit 2>/dev/null || true)
-          timeout 240s /tmp/reuse-venv/bin/python experiments/cad-reuse/evaluate.py acadrust experiments/cad-reuse/acadrust/target/release/lm-acadrust-probe experiments/hardened-cad/qa-q02/local /tmp/acad-out ${decoder:+"$decoder"}
-      - name: acadrust actual browser-target WASM build
-        if: ${{ !cancelled() }}
+          timeout 300s /tmp/reuse-venv/bin/python experiments/cad-reuse/evaluate.py acadrust experiments/cad-reuse/acadrust/target/release/lm-acadrust-probe experiments/hardened-cad/qa-q02/local /tmp/acad-out ${decoder:+"$decoder"}
+      - name: acadrust locked WASM build and exact binding generator
+        id: wasm
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         working-directory: experiments/cad-reuse/acadrust
+        env:
+          CARGO_TARGET_WASM32_UNKNOWN_UNKNOWN_RUSTFLAGS: '-C link-arg=--max-memory=268435456'
         run: |
-          timeout 300s cargo +1.100.0 build --target wasm32-unknown-unknown --release --lib --locked
+          timeout 300s cargo +1.100.0 build --target wasm32-unknown-unknown --release --lib --locked --offline
           sha256sum target/wasm32-unknown-unknown/release/lm_acadrust_probe.wasm
           wc -c target/wasm32-unknown-unknown/release/lm_acadrust_probe.wasm
-      - name: Pinned craft-dxf workspace build and test
-        id: craft
+          curl -fsSL --max-time 90 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz -o /tmp/bindgen.tar.gz
+          echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/bindgen.tar.gz' | sha256sum -c -
+          mkdir /tmp/bindgen
+          tar -xzf /tmp/bindgen.tar.gz -C /tmp/bindgen --strip-components=1
+          /tmp/bindgen/wasm-bindgen --version
+          /tmp/bindgen/wasm-bindgen --target web --out-dir /tmp/reuse-web --out-name engine target/wasm32-unknown-unknown/release/lm_acadrust_probe.wasm
+          sha256sum /tmp/reuse-web/engine.js /tmp/reuse-web/engine_bg.wasm
+          wc -c /tmp/reuse-web/engine.js /tmp/reuse-web/engine_bg.wasm
+      - name: Actual Chromium offline strict CSP and diagnostic transport
+        id: browser
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        working-directory: experiments/cad-reuse
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          npm ls --all
+          timeout 120s ./node_modules/.bin/playwright install chromium
+          if [ ! -d /tmp/acad-out ]; then
+            mkdir /tmp/acad-out
+            /tmp/reuse-venv/bin/python ../qa/cad-q05/reverse_qa.py generate /tmp/acad-out
+            for case in geometry ocs blocks paper_objects; do mv "/tmp/acad-out/$case.dxf" "/tmp/acad-out/$case.source.dxf"; done
+          fi
+          timeout 300s node --max-old-space-size=768 browser.mjs /tmp/reuse-web ../hardened-cad/qa-q02/local /tmp/acad-out /tmp/browser-out
+      - name: Actual browser outputs against unchanged fidelity and independent decoder gates
+        if: ${{ !cancelled() && steps.wasm.outcome == 'success' }}
+        run: |
+          decoder=$(find /tmp/decoder -type f -name dwg2dxf -executable -print -quit 2>/dev/null || true)
+          timeout 300s /tmp/reuse-venv/bin/python experiments/cad-reuse/evaluate.py browser /bin/false experiments/hardened-cad/qa-q02/local /tmp/browser-out ${decoder:+"$decoder"}
+      - name: Seal exact synthetic bytes using existing Q11 recipient
+        id: seal
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: python3 experiments/cad-reuse/seal.py
+      - name: Upload ciphertext only (no raw CAD files or binaries)
+        if: ${{ !cancelled() && steps.seal.outcome == 'success' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cad-reuse-encrypted-synthetic-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/reuse-sealed/reuse.cms
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+      - name: Fail closed pending authenticated local CAD readback
         if: ${{ !cancelled() }}
         run: |
-          git init -q /tmp/craft-libs
-          git -C /tmp/craft-libs remote add origin https://github.com/storytold/craft-libs.git
-          timeout 120s git -C /tmp/craft-libs fetch --depth=1 origin dac0a27ac63fc7e77d78a94a0485466e6c3771a3
-          git -C /tmp/craft-libs checkout --detach FETCH_HEAD
-          test "$(git -C /tmp/craft-libs rev-parse HEAD)" = dac0a27ac63fc7e77d78a94a0485466e6c3771a3
-          mkdir -p /tmp/craft-libs/crates/dxf/examples
-          cp experiments/cad-reuse/craft_probe.rs /tmp/craft-libs/crates/dxf/examples/lm_probe.rs
-          cd /tmp/craft-libs
-          timeout 300s cargo +1.100.0 build --locked --release -p craft-dxf --example lm_probe
-          sha256sum target/release/examples/lm_probe
-          wc -c target/release/examples/lm_probe
-      - name: craft-dxf actual read/write and independent validation
-        if: ${{ !cancelled() && steps.craft.outcome == 'success' }}
-        run: timeout 180s /tmp/reuse-venv/bin/python experiments/cad-reuse/evaluate.py craft /tmp/craft-libs/target/release/examples/lm_probe experiments/hardened-cad/qa-q02/local /tmp/craft-out
-      - name: craft-dxf browser-target compile check
-        if: ${{ !cancelled() && steps.craft.outcome == 'success' }}
-        working-directory: /tmp/craft-libs
-        run: timeout 240s cargo +1.100.0 build --locked --release --target wasm32-unknown-unknown -p craft-dxf --lib
+          echo 'BLOCKED: exact synthetic application readback and all remaining independent gates are mandatory; no third-party derivatives or binaries uploaded.'
+          exit 1
