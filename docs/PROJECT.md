@@ -38,6 +38,8 @@ Little Machines is a curated collection of specialised, niche, custom-built appl
 
 21. Interconnected specialist applications: independent operation, context-aware recommendations, explicit on-device file transfer and composable workflows. See ARCHITECTURE.md for handoff boundaries.
 
+22. Distinctive umbrella identity with purpose-built application interfaces: curated editorial homepage, domain-specific professional workspaces, consistent shared identity and no generic AI-generated aesthetic. Branding remains provisional.
+
 ## Application admission test
 
 Real problem and identifiable users; meaningful advantage; domain-informed UX; local feasibility; licence/security review; demonstrable quality; maintainability; interoperable interfaces. Do not build a new app solely because technology exists.

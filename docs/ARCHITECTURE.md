@@ -40,4 +40,6 @@ GitHub for source and CI. Evaluate GitHub Pages and Cloudflare Pages static host
 
 ## Design
 
+Use a curated, understated editorial homepage for the umbrella brand. Design each application around its domain: efficient file conversion, precise CAD inspection, spatial nesting, document-centric OCR review, and structured financial analysis where those applications are approved. Share typography, iconography, navigation, accessibility and interaction conventions without requiring identical layouts. Validate visual decisions against real working workflows; avoid generic SaaS templates, gratuitous ornament, fake previews and controls. Application examples are design directions, not commitments to implement additional apps.
+
 Task-specific UI, understated identity, consistent type/spacing/colour, functional controls, real previews, keyboard and screen-reader support, responsive layouts and localisation-ready text. Brand configuration separate from logic. No artificial dashboards, fake progress or generic AI graphics. Shared design primitives only after genuine reuse.
