@@ -4,7 +4,7 @@ Snapshot: 2026-12-09. This is a reviewer checkpoint, not a replacement for the p
 
 ## Responsibilities and boundaries
 
-Owner: product direction and consequential approvals. Codex: primary implementation, debugging, testing, maintenance and implementation handover. ChatGPT: lead architecture, prioritisation, independent review, quality gates, correction assignments and coordination. Owner explicitly authorised the revised allocation in chat. AGENTS.md on the inspected main revision still contains the earlier allocation; Codex has been tasked with updating it. Do not edit overlapping implementation files while Codex works. No claim of direct agent communication or unattended monitoring; owner relays handovers. Do not require owner approval for routine reversible work. No unauthorised deployment, publication, expense, recurring automation or use of private files.
+Owner: product direction and consequential approvals. ChatGPT remains the primary development and execution partner, accountable for architecture, planning, implementation, testing, documentation, quality gates, independent review and coordination. Codex is an optional, assignment-scoped implementation agent, not a permanent role or dependency. For the current owner-authorised CAD assignment only, Codex implements, debugs, tests and reports back while ChatGPT prioritises, coordinates and reviews; ChatGPT may resume direct implementation when appropriate. The owner explicitly clarified that the assignment is temporary. This supersedes permanent-role wording in the earlier handover; align subsequent instructions and AGENTS.md with this clarification. Choose the appropriate execution agent for future work, avoid overlapping implementation files while Codex works, and do not assume standing delegation. No claim of direct agent communication or unattended monitoring; owner relays handovers. Do not require owner approval for routine reversible work. No unauthorised deployment, publication, expense, recurring automation or use of private files.
 
 ## Source hierarchy and retrieval
 
@@ -12,7 +12,7 @@ Owner: product direction and consequential approvals. Codex: primary implementat
 2. Current AGENTS.md, interpreted consistently with any newer owner instruction.
 3. Latest ROADMAP.md for milestone state; FEASIBILITY.md and original CI logs for evidence.
 4. Actual code, immutable commits, fixtures and independent test outcomes.
-5. Codex's docs/IMPLEMENTATION-HANDOVER.md and report as claims to verify, not proof by themselves.
+5. Assigned implementation agent's docs/IMPLEMENTATION-HANDOVER.md and report as claims to verify, not proof by themselves (Codex for the current assignment).
 6. capabilities.json must advertise only qualified released operations.
 
 Do not reload every historical conversation or reproduce historical planning text. Resolve the specific question against the relevant current sources. Keep previous failed experiments retrievable by evidence links. If sources disagree, record the discrepancy rather than silently choosing an outdated snapshot.
@@ -40,7 +40,7 @@ Evidence index:
 - SVG reverse: https://github.com/legendteddy/little-machines/actions/runs/48234557832
 - UI: https://github.com/legendteddy/little-machines/actions/runs/48235839167
 
-## New evidence for Codex review
+## New evidence for current implementation assignment
 
 Run https://github.com/legendteddy/little-machines/actions/runs/48235973003, job 148071040648, completed successfully. Actual logs inspected: combined engine compiled, WASM 11355247 bytes, SHA-256 50af2d7544a20742fa889709231599a8e7864ccaaf4927e4df86887b7a513040. Forward simple-line strict-CSP browser regression passed; complex 2000/2013/2018 inputs still rejected with status 4. R2000 synthetic four-entity DXF encoded with status 0 to 5407-byte AC1015 DWG, same-engine decode returned status 0, and independent ezdxf validation of recovered DXF passed (mm, four entities, zero audit errors/fixes). This is not independent DWG fidelity or a browser reverse conversion claim. Main feasibility record predates this result; implementation agent should reconcile it. Do not promote any capability.
 
@@ -54,13 +54,13 @@ P2 application readiness: usable Smart Mode, honest capability routing, accessib
 
 ## Review cycle
 
-1. Receive Codex handover; resolve reported branch and exact head, compare with this baseline or latest accepted checkpoint.
+1. Receive the assigned agent's handover, where applicable; resolve reported branch and exact head, compare with this baseline or latest accepted checkpoint.
 2. Inspect diff, affected contracts and docs. Map claims to code and actual completed CI jobs/logs. Check negative tests, not just successful outputs or job conclusions.
-3. Reproduce targeted high-risk findings or request independent evidence where needed. Do not duplicate Codex's entire implementation workload.
+3. Reproduce targeted high-risk findings or request independent evidence where needed. Do not duplicate an assigned agent's entire implementation workload.
 4. Classify findings: P0 blocker, P1 material defect, P2 improvement. Record evidence, affected paths, acceptance test and responsible agent.
 5. Return one consolidated review verdict (accepted, accepted with conditions, changes required, blocked) and one copy-ready next assignment. Only escalate consequential decisions to owner.
 6. Refresh reviewer checkpoint with reviewed commit, verified claims, unresolved issues and next priorities. Distinguish self-review, independent review and external validation.
 
 ## Context hygiene
 
-Keep permanent policy in approved source documents; transient implementation status in Codex's handover; independent findings in review records. Never treat this dated snapshot as live status. Do not duplicate private or irrelevant personal context. No scheduled work. Retain unresolved findings until evidence closes them. Review-only branch changes must not trigger implementation workflows.
+Keep permanent policy in approved source documents; transient delegated implementation status in the assigned agent's handover; independent findings in review records. Never treat this dated snapshot as live status. Do not duplicate private or irrelevant personal context. No scheduled work. Retain unresolved findings until evidence closes them. Review-only branch changes must not trigger implementation workflows.
