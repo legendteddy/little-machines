@@ -2,7 +2,7 @@
 let engine;
 try {
   const { LibreDwg } = await import('/engine.js');
-  engine = await LibreDwg.create(new URL('/wasm/', self.location.href).href);
+  engine = await LibreDwg.create(new URL('/wasm', self.location.href).href);
   self.postMessage({kind:'ready'});
 } catch (error) {
   self.postMessage({kind:'init-failed',message:String(error)});
