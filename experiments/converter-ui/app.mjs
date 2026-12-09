@@ -691,6 +691,7 @@ async function intake(files){
   element('intake-note').textContent = skipped.slice(0, 3).join(' ');
   if (files.length > 0 && jobs.length > 0) status('Review the detected formats and choose targets.');
 }
+source.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat&&!source.disabled){e.preventDefault();source.click();}});
 source.addEventListener('change',()=>{const files=[...source.files];source.value='';intake(files);});
 element('sample').addEventListener('click',()=>{
   if(!initialised||source.disabled||jobs.length)return;

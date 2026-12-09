@@ -218,7 +218,8 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             expect(page.locator("#source-label")).to_have_text("Replace file")
             # Native picker is still operable from the keyboard, not just via synthetic drop.
             page.locator("#source").focus()
-            with page.expect_file_chooser() as picker:page.keyboard.press("Enter")
+            expect(page.locator("#source")).to_be_focused()
+            with page.expect_file_chooser(timeout=5000) as picker:page.locator("#source").press("Enter")
             picker.value.set_files({"name":"drawing.dxf","mimeType":"application/dxf","buffer":raw})
             expect(page.locator(".job-status")).to_contain_text("DXF detected")
             assert page.locator(".job").count()==1
