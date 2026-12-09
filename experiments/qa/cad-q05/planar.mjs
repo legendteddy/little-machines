@@ -2,10 +2,10 @@
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-import {runOperation,problem} from '../../converter-ui/operations.mjs';
+import {runOperation,problem,SCHEMA_VERSION} from '../../converter-ui/operations.mjs';
 const root=process.argv[2];
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="80mm" viewBox="0 0 100 80"><g fill="none" stroke="black" stroke-width="0.15"><line x1="10" y1="20" x2="30" y2="20"/><circle cx="50" cy="40" r="5"/><path d="M 30 40 A 12.5 12.5 0 0 0 50 40"/></g></svg>';
-const run=(operation,input)=>runOperation({operation,bytes:Uint8Array.from(input).buffer,includeLab:true,checksum:true},'node');
+const run=(operation,input)=>runOperation({schemaVersion:SCHEMA_VERSION,operation,bytes:Uint8Array.from(input).buffer,includeLab:true,checksum:true},'node');
 for(const [route,input,name] of [['svg-dxf',Buffer.from(svg),'planar.dxf'],['dxf-svg',readFileSync(join(root,'source.dxf')),'planar.svg']]){
  const r=await run(route,input);
  assert.equal(r.record.validation.status,'unverified');
