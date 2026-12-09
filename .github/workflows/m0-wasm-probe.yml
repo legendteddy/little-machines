@@ -79,3 +79,19 @@ jobs:
             .venv/bin/python diagnose_paired.py "pairs/example_$version.dxf" "pairs/converted_$version.dxf" "pairs/repaired_$version.dxf"
             .venv/bin/python compare_paired.py "pairs/example_$version.dxf" "pairs/repaired_$version.dxf"
           done
+      - name: Cross-check source read path and enforce diagnostic gate
+        run: |
+          .venv/bin/python -m unittest test_release_gate.py
+          for version in 2000 2013 2018; do
+            timeout 45s node read-source-splines.mjs "pairs/example_$version.dwg" "pairs/source_$version.json"
+            .venv/bin/python compare_source_splines.py "pairs/source_$version.json" "pairs/example_$version.dxf" "pairs/converted_$version.dxf"
+            for kind in converted repaired; do
+              .venv/bin/python compare_paired.py "pairs/example_$version.dxf" "pairs/${kind}_$version.dxf" > "pairs/${kind}_$version-report.json"
+              set +e
+              .venv/bin/python release_gate.py < "pairs/${kind}_$version-report.json"
+              status=$?
+              set -e
+              test "$status" = 2
+              echo "EXPECTED REJECTION: ${kind}_$version"
+            done
+          done
