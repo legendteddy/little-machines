@@ -17,7 +17,7 @@ M2 includes basic agent-friendly UI and machine-readable discovery. Do not publi
 
 ## Current development priority
 
-The isolated preview on the Hybrid CAD Lab checkpoint uses hosted builds and browser tests. The [deployment record](IMPLEMENTATION-HANDOVER.md#public-development-preview) records the published build and its test coverage. All revisions remain subject to the host security, corresponding-source, notice and independent qualification gates below. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. The production capability registry remains empty.
+The isolated preview on the Hybrid CAD Lab checkpoint uses hosted builds and browser tests. The [deployment record](IMPLEMENTATION-HANDOVER.md#public-development-preview) records the published build and its test coverage. All revisions remain subject to the host security, corresponding-source, notice and independent qualification gates below. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. The production capability registry remains empty. Current implementation is led directly in ChatGPT using GitHub-hosted execution, without Codex or additional agents. Prioritise practical converter interactions; preserve the deployed revision until candidate tests and the existing deployment gate pass.
 
 ## M0 / M1 qualification priorities
 

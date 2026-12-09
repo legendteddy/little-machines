@@ -20,6 +20,7 @@ let selected = null;
 let detailJob=null, detailRoute=null, detailResult=null;
 let active = null;
 let workspace = false;
+let warningSequence=0;
 const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
 const eligibleRoutes=(job,includeLab)=>routesFor(job.format,runtime,{includeLab,includeHybrid})
@@ -27,6 +28,12 @@ const eligibleRoutes=(job,includeLab)=>routesFor(job.format,runtime,{includeLab,
 const jobRoute = job => eligibleRoutes(job,allowLab.checked).find(op=>op.id===job.target);
 const detectedLabel=job=>job.binary?'Binary DXF':(labels[job.format]??'Unknown format');
 const routeTitles={'dxf-svg':'SVG · Planar export','svg-dxf':'DXF · Planar reconstruction','dxf-inspect':'JSON · DXF metadata'};
+// Synthetic, supported SVG geometry. No external asset, user file or automatic routing.
+const SAMPLE_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="80mm" viewBox="0 0 120 80"><polygon points="5,5 115,5 115,60 100,60 100,75 5,75" fill="none" stroke="black"/><circle cx="25" cy="25" r="5" fill="none" stroke="black"/><circle cx="90" cy="25" r="5" fill="none" stroke="black"/><circle cx="25" cy="55" r="5" fill="none" stroke="black"/></svg>';
+function outputFilename(job){
+  const stem=job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0,100)||'drawing';
+  return stem+(job.result.format==='json'?'-inspection.json':'-converted.'+job.result.format);
+}
 
 function clearResult(job) {
   if (job.failureUrl) URL.revokeObjectURL(job.failureUrl);
@@ -116,7 +123,7 @@ function showDetails() {
     element('zoom').value='fit';
   }
   const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
-  output.download = stem + (result.format==='json'?'-inspection.json':'-converted.'+result.format);
+  output.download = outputFilename(job);
   element('output-name').textContent=output.download;
   output.textContent=op?.hybrid?'Download unverified Lab candidate':result.format==='json'?'Download inspection JSON':'Download '+labels[result.format];
   output.href = result.outputUrl;
@@ -127,7 +134,21 @@ function showDetails() {
 function syncControls() {
   const pending = jobs.some(job => job.state === 'queued');
   const ready=jobs.filter(job=>job.state==='ready'&&jobRoute(job)).length;
-  element('queue-count').textContent=jobs.length+' '+(jobs.length===1?'file':'files')+' · '+jobs.filter(j=>j.state==='done').length+' complete';
+  const done=jobs.filter(j=>j.state==='done').length;
+  const failed=jobs.filter(j=>j.state==='failed').length;
+  const cancelled=jobs.filter(j=>j.state==='cancelled').length;
+  const running=jobs.filter(j=>j.state==='running'||j.state==='queued').length;
+  element('queue-title').textContent=workspace?'Queue':'File';
+  element('queue-count').textContent=[jobs.length+' '+(jobs.length===1?'file':'files'),done+' complete',failed?failed+' failed':'',cancelled?cancelled+' cancelled':'',running?running+' pending':''].filter(Boolean).join(' · ');
+  const guide=element('queue-guide');
+  guide.textContent=ready?ready+' ready. Review each selected route’s warning before processing.'
+    : running?'Processing on this device. You can cancel pending work.'
+    : jobs.some(j=>j.state==='detecting')?'Detecting file formats…'
+    : !allowLab.checked?'Enable manual laboratory routes to select an operation.'
+    : jobs.some(j=>j.state==='detected'&&j.hasTargets)?'Choose a target for each file you want to process.'
+    : done?'Outputs are ready to download. Fidelity remains unverified.'
+    : failed||cancelled?'Review the message for each affected file. Retry where available.'
+    : 'No compatible operation is selected.';
   element('queue-section').hidden=!jobs.length;
   element('drop-zone').dataset.hasFiles=String(Boolean(jobs.length));
   element('source-label').textContent=workspace?(jobs.length?'Add files':'Choose local files'):(jobs.length?'Replace file':'Choose a local file');
@@ -135,7 +156,9 @@ function syncControls() {
   element('routing-description').textContent=allowLab.checked
     ? 'Choose a compatible target and review its limitations. No automatic experimental routing.'
     : 'Formats are detected from contents. Enable manual Lab routes to choose a target.';
-  convertButton.textContent=ready?'Process '+ready+' '+(ready===1?'file':'files'):'Process ready files';
+  convertButton.textContent=ready?(workspace?'Process '+ready+' '+(ready===1?'file':'files'):'Process file'):'Process ready files';
+  element('sample').hidden=Boolean(jobs.length);
+  element('sample').disabled=!initialised||Boolean(active);
   allowLab.disabled = !initialised || Boolean(active) || pending;
   source.disabled = !initialised || (!workspace && Boolean(active));
   element('drop-zone').setAttribute('aria-disabled',String(source.disabled));
@@ -150,6 +173,18 @@ function syncControls() {
     job.row.dataset.state=job.state;
     job.targetSelect.closest('label').hidden = !job.hasTargets;
     job.targetSelect.disabled = !allowLab.checked || immovable;
+    // Every ready route exposes its loss warning next to the file, not only in the selected detail pane.
+    const route=jobRoute(job);
+    job.warning.hidden=!route||job.state==='done';
+    job.warning.textContent=route?.warning??'';
+    // Downloads are available directly from each completed batch row, with the same unverified status.
+    job.download.hidden=!workspace||!job.result;
+    if(workspace&&job.result){
+      job.download.href=job.result.outputUrl;
+      job.download.download=outputFilename(job);
+      job.download.textContent='Download '+labels[job.result.format];
+      job.download.setAttribute('aria-label','Download '+labels[job.result.format]+' for '+job.file.name+' (unverified)');
+    }else{job.download.removeAttribute('href');job.download.removeAttribute('download');}
     job.retry.hidden = !['failed', 'cancelled'].includes(job.state) || !jobRoute(job);
     job.cancel.hidden = !immovable;
   }
@@ -338,10 +373,13 @@ async function add(file) {
   const cancel = row.querySelector('.cancel-job');
   const job = {
     file, row, inspect, targetSelect, retry, cancel, line: row.querySelector('.job-status'),
+    warning:row.querySelector('.job-warning'),download:row.querySelector('.job-download'),
     state: 'detecting', message: 'Detecting format…', target: '', hasTargets: false,
   };
   inspect.textContent = file.name;
   targetSelect.setAttribute('aria-label', 'Target format for ' + file.name);
+  job.warning.id='route-warning-'+(++warningSequence);
+  targetSelect.setAttribute('aria-describedby',job.warning.id);
   for (const button of [retry, cancel, row.querySelector('.remove')]) {
     button.setAttribute('aria-label', button.textContent + ' ' + file.name);
   }
@@ -401,6 +439,11 @@ function intake(files){
   if (files.length > 0 && jobs.length > 0) status('Review the detected formats and choose targets.');
 }
 source.addEventListener('change',()=>{const files=[...source.files];source.value='';intake(files);});
+element('sample').addEventListener('click',()=>{
+  if(!initialised||source.disabled||jobs.length)return;
+  intake([new File([SAMPLE_SVG],'sample-panel.svg',{type:'image/svg+xml'})]);
+  selected?.inspect.focus();
+});
 const drop=element('drop-zone');
 drop.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();drop.dataset.drag='true';}});
 drop.addEventListener('dragleave',e=>{if(!drop.contains(e.relatedTarget))delete drop.dataset.drag;});

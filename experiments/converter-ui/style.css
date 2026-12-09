@@ -71,3 +71,11 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-
 @media(max-width:850px){main{width:calc(100% - 28px)}.layout{grid-template-columns:minmax(0,1fr)}.queue-actions #view-result{display:inline-flex;align-items:center;min-height:36px;padding:4px 2px;font-size:13px;font-weight:650}.queue-actions #convert{flex:none}.empty{min-height:150px}.panel{padding:16px}}
 @media(max-width:480px){main{width:calc(100% - 24px)}.tool-heading{align-items:flex-start;flex-direction:column;gap:6px;padding:14px 0 12px}.panel{padding:12px}.empty{padding:16px}.viewport{min-height:170px;max-height:360px;padding:10px}.masthead{min-height:50px}.badge{font-size:11px}.brand{font-size:17px}.modes{display:flex}.modes button{flex:1}.queue-actions #convert{flex:1}.output-actions{gap:6px}.output-actions .primary{width:100%}.job-actions button{min-height:40px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+/* Compact, task-specific queue actions. Route limitations remain adjacent to selection. */
+.sample-action{border-color:transparent;background:transparent;color:var(--accent);min-height:36px;padding:4px 8px;text-decoration:underline;text-underline-offset:3px}
+.job-warning{font-size:12px;line-height:1.5;color:#68470e;border-left:2px solid #ac7114;padding:5px 8px;margin:8px 0;background:#fff8e8;overflow-wrap:anywhere}
+#queue-guide{font-size:12px;margin:6px 0 10px;overflow-wrap:anywhere}
+.queue-heading{align-items:baseline}.queue-heading #queue-count{text-align:right}
+.job-download{display:inline-flex;min-height:36px;align-items:center;padding:4px 8px;border:1px solid var(--control-line);border-radius:5px;font-size:12px;font-weight:650;text-decoration:none;overflow-wrap:anywhere}.job-download:hover{background:var(--soft)}
+@media(max-width:480px){.job-download,.sample-action{min-height:44px}.queue-heading{flex-wrap:wrap}}

@@ -226,8 +226,56 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.locator(".inspect").focus()
             page.keyboard.press("Tab");expect(page.locator(".target")).to_be_focused()
+            # Try the synthetic sample without reading a user file or bypassing Lab consent.
+            page.locator(".job .remove").click()
+            page.get_by_label("Choose laboratory targets manually").uncheck()
+            page.get_by_role("button",name="Try a sample drawing").click()
+            expect(page.locator(".job-status")).to_contain_text("SVG detected")
+            expect(page.locator("#sample")).to_be_hidden()
+            expect(page.locator("#convert")).to_be_disabled()
+            page.get_by_label("Choose laboratory targets manually").check()
+            page.locator(".target").select_option("svg-dxf")
+            expect(page.locator(".job-warning")).to_be_visible()
+            page.locator("#convert").click()
+            expect(page.locator("#preview")).to_be_visible()
+            with page.expect_download() as sample_download:page.locator("#download").click()
+            sample_path=Path(temp)/"sample-result.dxf"
+            sample_download.value.save_as(sample_path)
+            sample_doc=ezdxf.readfile(sample_path)
+            sample_audit=sample_doc.audit()
+            assert len(sample_doc.modelspace())==4 and not sample_audit.errors and not sample_audit.fixes
+            # Batch warnings belong to every selected route, and each completed row
+            # exposes its own download independently of the detail selection.
+            page.get_by_role("button",name="CAD Workspace").click()
+            page.locator("#source").set_input_files({"name":"second.dxf","mimeType":"application/dxf","buffer":raw})
+            rows=page.locator(".job")
+            expect(rows).to_have_count(2)
+            expect(rows.nth(1).locator(".job-status")).to_contain_text("DXF detected")
+            rows.nth(0).locator(".target").select_option("svg-dxf")
+            rows.nth(1).locator(".target").select_option("dxf-svg")
+            expect(rows.nth(0).locator(".job-warning")).to_be_visible()
+            expect(rows.nth(1).locator(".job-warning")).to_be_visible()
+            expect(page.locator("#queue-guide")).to_contain_text("2 ready")
+            page.locator("#convert").click()
+            expect(page.locator("#queue-count")).to_contain_text("2 complete")
+            for i,suffix in ((0,".dxf"),(1,".svg")):
+                link=rows.nth(i).locator(".job-download")
+                expect(link).to_be_visible()
+                with page.expect_download() as item:link.click()
+                assert item.value.suggested_filename.endswith(suffix)
+                path=Path(temp)/("batch-"+str(i)+suffix)
+                item.value.save_as(path)
+                assert path.stat().st_size>0
+            # A changed target must revoke the old download and show a fresh warning.
+            rows.nth(1).locator(".target").select_option("dxf-inspect")
+            expect(rows.nth(1).locator(".job-download")).to_be_hidden()
+            assert rows.nth(1).locator(".job-download").get_attribute("href") is None
+            expect(rows.nth(1).locator(".job-warning")).to_be_visible()
+            capture("batch-ready")
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            audit_accessibility("batch-ready")
             assert not blocked and not errors,(blocked,errors)
-            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit"]}))
+            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit","synthetic sample reconstruction","per-file batch warnings","direct batch downloads and stale link removal"]}))
             browser.close()
     except Exception:
         print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)

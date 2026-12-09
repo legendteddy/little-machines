@@ -29,6 +29,7 @@
           <div class="picker"><input type="file" id="source" aria-describedby="capacity" disabled><label for="source" id="source-label">Choose a local file</label></div>
           <p class="note" id="drop-hint">or drag and drop here</p>
           <p class="note" id="capacity">One file at a time, up to 2 MiB.</p>
+          <button type="button" id="sample" class="sample-action" disabled>Try a sample drawing</button>
         </div>
         <div class="routing">
           <h3 id="routing-title">Smart Mode</h3>
@@ -37,8 +38,9 @@
         </div>
         <p class="note" id="intake-note" role="status"></p>
         <div id="queue-section" hidden>
-          <div class="queue-heading"><h3>Queue</h3><p class="note" id="queue-count">0 files · 0 complete</p></div>
+          <div class="queue-heading"><h3 id="queue-title">File</h3><p class="note" id="queue-count">0 files · 0 complete</p></div>
           <ul id="jobs" aria-label="Conversion queue"></ul>
+          <p class="note" id="queue-guide"></p>
           <div class="actions queue-actions">
             <button id="convert" class="primary" disabled>Process ready files</button>
             <button id="cancel" disabled>Cancel queue</button>
@@ -88,7 +90,9 @@
         <span>Target format</span>
         <select class="target"><option value="">Choose target</option></select>
       </label>
+      <p class="job-warning" hidden></p>
       <div class="job-actions">
+        <a class="job-download" download hidden>Download output</a>
         <button type="button" class="retry" hidden>Retry</button>
         <button type="button" class="cancel-job" hidden>Cancel</button>
         <button type="button" class="remove">Remove</button>
