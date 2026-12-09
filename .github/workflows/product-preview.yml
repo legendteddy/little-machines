@@ -25,10 +25,10 @@ jobs:
           python3 -m venv /tmp/product-venv
           /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
           /tmp/product-venv/bin/playwright install chromium
+          npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
           for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
           node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
       - name: Locked browser engine builds
-        if: ${{ !contains(github.event.head_commit.message, '[visual-baseline]') }}
         run: |
           set -euo pipefail
           rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
@@ -38,24 +38,17 @@ jobs:
           tar -xzf /tmp/bindgen.tar.gz -C /tmp/bindgen --strip-components=1
           python3 experiments/cad-reuse/build-assets.py --bindgen /tmp/bindgen/wasm-bindgen --engine both
       - name: Existing hybrid and planar browser regressions
-        if: ${{ !contains(github.event.head_commit.message, '[visual-baseline]') }}
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/cad-reuse/hybrid-test.py /tmp/hybrid-qa --browser chromium --dwg
           /tmp/product-venv/bin/python experiments/converter-ui/test.py --browser chromium
       - name: Assemble and exercise actual static product
-        if: ${{ !contains(github.event.head_commit.message, '[visual-baseline]') }}
         run: |
           set -euo pipefail
           python3 experiments/product-preview/build.py /tmp/little-machines-site
-          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'No site deployment or engine artifact upload.'
-      - name: Capture actual baseline (planar only)
-        if: ${{ contains(github.event.head_commit.message, '[visual-baseline]') }}
-        run: |
-          python3 experiments/product-preview/build.py /tmp/little-machines-site
-          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --visual-only --screenshots /tmp/product-screenshots
       - name: Upload synthetic browser screenshots only
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

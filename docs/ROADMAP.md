@@ -17,7 +17,7 @@ M2 includes basic agent-friendly UI and machine-readable discovery. Do not publi
 
 ## Current development priority
 
-Build the isolated product preview on the Hybrid CAD Lab checkpoint using hosted builds and browser tests. M0/M1 release status and all independent gates below remain unchanged; the immediate focus is product interaction, static delivery, accessibility and lean architecture. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. No public deployment or production capabilities.
+Build the isolated product preview on the Hybrid CAD Lab checkpoint using hosted builds and browser tests. M0/M1 release status and all independent gates below remain unchanged; the immediate focus is product interaction, static delivery, accessibility and lean architecture. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. Public access to the development preview is approved, but actual deployment remains gated by host security and corresponding-source/notice obligations. No production capabilities.
 
 ## M0 / M1 qualification priorities
 

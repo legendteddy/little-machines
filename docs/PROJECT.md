@@ -66,4 +66,4 @@ Experimental features must be labelled and excluded from production capability d
 
 ## Product development focus (2026-12-09)
 
-The next bounded vertical slice is the actual static website and converter experience, built and tested remotely. Preserve qualified evidence and engine pins; no further proprietary application execution or broad DWG repair without separate approval. End users need only a normal browser visiting the eventual website. No additional applications, public preview, production registration or binary publication are authorised by this development work.
+The next bounded vertical slice is the actual static website and converter experience, built and tested remotely. Preserve qualified evidence and engine pins; no further proprietary application execution or broad DWG repair without separate approval. End users need only a normal browser visiting the eventual website. No additional applications or production registration are authorised. Public access to a development preview is owner-approved; deployment remains subject to the existing security, hosting and licence/redistribution gates.

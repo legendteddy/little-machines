@@ -17,12 +17,16 @@ const convertButton = element('convert');
 const cancelButton = element('cancel');
 const jobs = [];
 let selected = null;
+let detailJob=null, detailRoute=null, detailResult=null;
 let active = null;
 let workspace = false;
 const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
-const jobRoute = job => routesFor(job.format, runtime, {includeLab: allowLab.checked,includeHybrid})
-  .filter(availableRoute).find(op => op.id === job.target);
+const eligibleRoutes=(job,includeLab)=>routesFor(job.format,runtime,{includeLab,includeHybrid})
+  .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
+const jobRoute = job => eligibleRoutes(job,allowLab.checked).find(op=>op.id===job.target);
+const detectedLabel=job=>job.binary?'Binary DXF':(labels[job.format]??'Unknown format');
+const routeTitles={'dxf-svg':'SVG · Planar export','svg-dxf':'DXF · Planar reconstruction','dxf-inspect':'JSON · DXF metadata'};
 
 function clearResult(job) {
   if (job.failureUrl) URL.revokeObjectURL(job.failureUrl);
@@ -48,18 +52,34 @@ function showDetails() {
   failure.hidden = !job?.failureUrl;
   if (job?.failureUrl) failure.href = job.failureUrl;
   else failure.removeAttribute('href');
-  if (!job) return;
+  const jump=element('view-result');
+  jump.hidden=!(job?.result||job?.failureUrl);
+  jump.textContent=job?.result?'View output':'Review error';
+  if (!job) {detailJob=null;return;}
 
   const {result} = job;
   const op = jobRoute(job) ?? (result && routesFor(job.format,runtime,{includeLab:true,includeHybrid}).find(o=>o.id===result.record.operation));
   element('selected-name').textContent = job.file.name;
-  element('format').textContent = (labels[job.format] ?? 'Undetermined format') + ' · ' +
-    job.file.size.toLocaleString() + ' bytes';
-  element('scope').textContent = op?.scope ?? (job.format === 'dwg'
-    ? 'DWG remains under separate experimental qualification. Choose an available experimental Lab route explicitly.'
-    : job.format ? 'Choose a compatible target to review its supported geometry.' : job.message);
+  element('format').textContent = detectedLabel(job) + ' · ' + job.file.size.toLocaleString() + ' bytes · Detected from contents';
+  const hint=element('selection-hint');
+  hint.hidden=Boolean(op);
+  hint.textContent=!job.format?job.message:!job.hasTargets
+    ? 'No compatible operation is available in this build.'
+    : !allowLab.checked?'Enable manual Lab routes, then choose a target.'
+    : 'Choose a target to review its constraints and output.';
+  const scope=element('route-scope');
+  scope.hidden=!op;
+  element('scope').textContent=op?.scope??'';
+  if(detailJob!==job||detailRoute!==op?.id||detailResult!==result){
+    scope.open=Boolean(op&&!result);
+    detailJob=job;detailRoute=op?.id;detailResult=result;
+  }
   element('loss').hidden = !op;
   element('loss').textContent = op?.warning ?? '';
+  const feedback=element('selection-feedback');
+  feedback.hidden=!['running','queued','failed','cancelled'].includes(job.state);
+  feedback.dataset.state=job.state;
+  feedback.textContent=job.message;
   element('result').hidden = !result;
   if (!result) return;
 
@@ -82,7 +102,9 @@ function showDetails() {
     element('bounds').textContent = 'Revision: '+(d.version??'unknown')+'; units: '+(d.units??'unknown')+'; top-level records: '+result.entityCount+'; '+Object.entries(d.entityCounts).map(([k,v])=>k+': '+v).join(', ');
     element('bounds').hidden = false;
   }
-  element('warnings').replaceChildren(...result.record.details.warnings.map(warning => {
+  const warnings=result.record.details.warnings.filter(warning=>warning!==op?.warning);
+  element('warnings').hidden=!warnings.length;
+  element('warnings').replaceChildren(...warnings.map(warning => {
     const item = document.createElement('li');
     item.textContent = warning;
     return item;
@@ -95,7 +117,8 @@ function showDetails() {
   }
   const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
   output.download = stem + (result.format==='json'?'-inspection.json':'-converted.'+result.format);
-  output.textContent=op?.hybrid?'Download unverified Lab candidate':'Download output';
+  element('output-name').textContent=output.download;
+  output.textContent=op?.hybrid?'Download unverified Lab candidate':result.format==='json'?'Download inspection JSON':'Download '+labels[result.format];
   output.href = result.outputUrl;
   report.download = stem + '-processing-record.json';
   report.href = result.reportUrl;
@@ -105,6 +128,13 @@ function syncControls() {
   const pending = jobs.some(job => job.state === 'queued');
   const ready=jobs.filter(job=>job.state==='ready'&&jobRoute(job)).length;
   element('queue-count').textContent=jobs.length+' '+(jobs.length===1?'file':'files')+' · '+jobs.filter(j=>j.state==='done').length+' complete';
+  element('queue-section').hidden=!jobs.length;
+  element('drop-zone').dataset.hasFiles=String(Boolean(jobs.length));
+  element('source-label').textContent=workspace?(jobs.length?'Add files':'Choose local files'):(jobs.length?'Replace file':'Choose a local file');
+  element('drop-hint').textContent=jobs.length?(workspace?'or drop more files':'or drop a replacement'):'or drag and drop here';
+  element('routing-description').textContent=allowLab.checked
+    ? 'Choose a compatible target and review its limitations. No automatic experimental routing.'
+    : 'Formats are detected from contents. Enable manual Lab routes to choose a target.';
   convertButton.textContent=ready?'Process '+ready+' '+(ready===1?'file':'files'):'Process ready files';
   allowLab.disabled = !initialised || Boolean(active) || pending;
   source.disabled = !initialised || (!workspace && Boolean(active));
@@ -131,7 +161,6 @@ function chooseMode(useWorkspace) {
   element('quick').setAttribute('aria-pressed', String(!workspace));
   element('workspace').setAttribute('aria-pressed', String(workspace));
   source.multiple = workspace;
-  element('source-label').textContent = workspace ? 'Choose local files' : 'Choose a local file';
   element('capacity').textContent = workspace
     ? 'Up to 12 files, 2 MiB per file and 16 MiB of source files in the workspace.'
     : 'One file at a time, up to 2 MiB.';
@@ -248,6 +277,7 @@ function pump() {
           return;
         }
         if(data.kind==='ready'&&jobRoute(job)?.hybrid&&!run.sent){
+          job.message='Processing locally…';status(job.message);syncControls();
           run.sent=true;const bytes=reader.result;worker.postMessage({...job.request,bytes},[bytes]);return;
         }
         if(data.kind==='prepare-failed'&&jobRoute(job)?.hybrid&&!run.sent){
@@ -336,11 +366,12 @@ async function add(file) {
     const prefix = await file.slice(0, PROBE_LIMIT).arrayBuffer();
     if (!jobs.includes(job)) return;
     job.format = detectFormat(new Uint8Array(prefix));
-    const routes = routesFor(job.format, runtime, {includeLab: true,includeHybrid}).filter(availableRoute);
-    for (const route of routes) targetSelect.add(new Option((route.title??labels[route.target]) + ' · Lab', route.id));
+    job.binary=job.format==='dxf'&&new TextDecoder().decode(prefix.slice(0,18)).startsWith('AutoCAD Binary DXF');
+    const routes = eligibleRoutes(job,true);
+    for (const route of routes) targetSelect.add(new Option((route.title??routeTitles[route.id]??labels[route.target])+' · Lab',route.id));
     job.hasTargets = routes.length > 0;
     job.state = 'detected';
-    job.message = job.format ? labels[job.format] + ' detected' : 'Format not recognised';
+    job.message = job.format ? detectedLabel(job)+' detected' : 'Format not recognised';
     if (job.format && !job.hasTargets) job.message += ' · No available route';
   } catch {
     job.state = 'failed';
@@ -351,8 +382,8 @@ async function add(file) {
 
 function intake(files){
   if(source.disabled){if(!initialised)status('Preparing converter. Add files when ready.');return;}
-  if(!workspace)files=files.slice(0,1);
   const skipped = [];
+  if(!workspace&&files.length>1){files=files.slice(0,1);skipped.push('Quick Convert accepts one file. Use CAD Workspace for batches.');}
   let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
   for (const file of files) {
     if (!file.size || file.size > INPUT_LIMIT) {
@@ -376,7 +407,14 @@ drop.addEventListener('dragleave',e=>{if(!drop.contains(e.relatedTarget))delete 
 drop.addEventListener('drop',e=>{e.preventDefault();delete drop.dataset.drag;intake([...e.dataTransfer.files]);});
 document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();});
 document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)e.preventDefault();});
-element('zoom').addEventListener('change',e=>{element('drawing').dataset.zoom=e.target.value;});
+element('zoom').addEventListener('change',e=>{
+  element('drawing').dataset.zoom=e.target.value;
+  if(e.target.value==='fit')element('viewport').scrollTo(0,0);
+});
+element('view-result').addEventListener('click',e=>{
+  e.preventDefault();element('details-heading').focus({preventScroll:true});
+  element('details-heading').scrollIntoView({block:'start'});
+});
 
 element('quick').onclick = () => chooseMode(false);
 element('workspace').onclick = () => chooseMode(true);

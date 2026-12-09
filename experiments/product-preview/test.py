@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Exercise the actual assembled static site, not a separate UI prototype."""
 import argparse
+import time
 import base64
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -15,7 +16,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
 
-def main(root, screenshots=None, visual_only=False):
+def main(root, screenshots=None, axe_path=None):
     requests=[]
     errors=[]
     tamper_asset=False
@@ -69,21 +70,35 @@ def main(root, screenshots=None, visual_only=False):
             ctx.route("**/*",route)
             page=ctx.new_page()
             page.on("pageerror",lambda error:errors.append(str(error)))
-            def capture(name):
+            a11y={}
+            timings={}
+            def capture(name,reset=True):
                 if screenshots is None:return
+                if reset:page.evaluate("window.scrollTo(0,0)")
                 screenshots.mkdir(parents=True,exist_ok=True)
-                page.screenshot(path=str(screenshots/(name+".png")),full_page=True,animations="disabled")
-                if name in ("desktop-result","mobile-result","desktop-empty"):
-                    jpeg=page.screenshot(type="jpeg",quality=45,animations="disabled",scale="css")
+                page.screenshot(path=str(screenshots/(name+".png")),full_page=reset,animations="disabled")
+                if name in ("desktop-result","mobile-review","desktop-empty"):
+                    jpeg=page.screenshot(type="jpeg",quality=45,animations="disabled",scale="css",full_page=reset)
                     print("VISUAL_JPEG "+name+" "+base64.b64encode(jpeg).decode("ascii"),flush=True)
+            def audit_accessibility(name):
+                if axe_path is None:return
+                if not page.evaluate("typeof axe !== 'undefined'"):
+                    page.evaluate(axe_path.read_text(encoding="utf-8"))
+                a11y[name]=page.evaluate("""async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return {passes:r.passes.length,violations:r.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.map(n=>n.target)})),incomplete:r.incomplete.map(v=>v.id)}}""")
+                print("A11Y "+name+" "+json.dumps(a11y[name]),flush=True)
+                assert not a11y[name]["violations"],a11y[name]
             page.goto(origin+"/")
             expect(page.get_by_role("link",name="Open CAD Converter")).to_be_visible()
             assert not any("wasm" in r or "acadrust" in r for r in requests)
+            capture("homepage")
+            start=time.perf_counter()
             page.get_by_role("link",name="Open CAD Converter").click()
             expect(page.get_by_role("heading",name="CAD Converter")).to_be_visible()
             expect(page.locator("html")).to_have_attribute("data-ready","true")
             expect(page.locator("#source")).to_be_enabled()
+            timings["navigation_to_ready_ms"]=round((time.perf_counter()-start)*1000,1)
             capture("desktop-empty")
+            audit_accessibility("desktop-empty")
             doc=ezdxf.new("R2000");doc.units=4
             m=doc.modelspace()
             m.add_lwpolyline([(0,0),(120,0),(120,62),(106,62),(106,80),(0,80)],close=True)
@@ -94,23 +109,37 @@ def main(root, screenshots=None, visual_only=False):
             page.evaluate("""bytes=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],'drawing.dxf'));document.querySelector('#drop-zone').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}""",list(raw))
             expect(page.locator(".job-status")).to_contain_text("DXF detected")
             expect(page.locator("#convert")).to_be_disabled()
+            expect(page.locator("#source-label")).to_have_text("Replace file")
+            # Native picker is still operable from the keyboard, not just via synthetic drop.
+            page.locator("#source").focus()
+            with page.expect_file_chooser() as picker:page.keyboard.press("Enter")
+            picker.value.set_files({"name":"drawing.dxf","mimeType":"application/dxf","buffer":raw})
+            expect(page.locator(".job-status")).to_contain_text("DXF detected")
+            assert page.locator(".job").count()==1
             page.get_by_label("Choose laboratory targets manually").check()
             page.locator(".target").select_option("dxf-svg")
+            expect(page.locator("#loss")).to_be_visible()
+            expect(page.locator("#route-scope")).to_have_attribute("open","")
+            start=time.perf_counter()
             page.locator("#convert").click()
             expect(page.locator("#preview")).to_be_visible()
             page.locator("#preview").evaluate("(img)=>img.decode()")
+            timings["planar_click_to_decoded_preview_ms"]=round((time.perf_counter()-start)*1000,1)
+            assert page.locator("#download").bounding_box()["y"]<page.locator("#drawing").bounding_box()["y"]
+            expect(page.locator("#output-name")).to_have_text("drawing-converted.svg")
             assert not any(r.endswith(".wasm") for r in requests),requests
             capture("desktop-result")
+            audit_accessibility("desktop-result")
             for name,width,height in (("tablet",768,1024),("mobile",390,844)):
                 page.set_viewport_size({"width":width,"height":height})
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),name
                 capture(name+"-result")
+                audit_accessibility(name+"-result")
+            page.locator("#view-result").click()
+            expect(page.locator("#details-heading")).to_be_focused()
+            assert page.locator("#download").is_in_viewport() if hasattr(page.locator("#download"),"is_in_viewport") else page.locator("#download").bounding_box()["y"]<844
+            capture("mobile-review",reset=False)
             page.set_viewport_size({"width":1280,"height":900})
-            if visual_only:
-                assert not blocked and not errors,(blocked,errors)
-                print("VISUAL baseline: desktop, tablet and mobile actual planar result")
-                browser.close()
-                return
             page.locator("#zoom").select_option("200")
             expect(page.locator("#drawing")).to_have_attribute("data-zoom","200")
             page.locator(".target").select_option("dxf-binary")
@@ -135,15 +164,23 @@ def main(root, screenshots=None, visual_only=False):
             expect(page.locator("#result")).to_be_hidden()
             expect(page.locator("#failure-report")).to_be_visible()
             assert page.locator("#download").get_attribute("href") is None
+            expect(page.locator("#selection-feedback")).to_contain_text("No input processed")
+            capture("desktop-error")
+            audit_accessibility("desktop-error")
             tamper_asset=False
             page.get_by_role("button",name="Retry drawing.dxf").click()
             expect(page.locator("#result")).to_be_visible(timeout=20000)
+            capture("desktop-rewrite-result")
+            # Binary envelope: offer only the independently exercised craft rewrite routes.
+            page.locator("#source").set_input_files({"name":"binary.dxf","mimeType":"application/dxf","buffer":dest.read_bytes()})
+            expect(page.locator(".job-status")).to_contain_text("Binary DXF detected")
+            assert page.locator(".target option").evaluate_all("(nodes)=>nodes.map(n=>n.value)")==["","dxf-ascii","dxf-binary"]
             page.set_viewport_size({"width":360,"height":800})
             assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
             page.locator(".inspect").focus()
             page.keyboard.press("Tab");expect(page.locator(".target")).to_be_focused()
             assert not blocked and not errors,(blocked,errors)
-            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,360],"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","manual gate","real preview","zoom","independent binary readback","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","mobile reflow","keyboard"]}))
+            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,768,390,360],"timings_ms":timings,"a11y":a11y,"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","native keyboard picker","manual gate and preflight warning","real preview","output first","zoom","independent binary readback","binary route filtering","lazy engine delivery","exact response headers","document CSP","tampered engine rejection and retry","desktop tablet mobile reflow","mobile output jump","keyboard and scoped axe audit"]}))
             browser.close()
     except Exception:
         print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)
@@ -153,5 +190,5 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("site",type=Path)
     p.add_argument("--screenshots",type=Path)
-    p.add_argument("--visual-only",action="store_true")
-    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.visual_only)
+    p.add_argument("--axe",type=Path)
+    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.axe)
