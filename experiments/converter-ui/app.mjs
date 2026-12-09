@@ -1,11 +1,7 @@
 import {
   detectFormat, INPUT_LIMIT, PROBE_LIMIT, OperationError, problem, routesFor, TIMEOUT_MS,
+  SCHEMA_VERSION, MAX_FILES, MAX_INPUT_BYTES, MAX_RESULT_BYTES, validateResult, failureRecord, validateFailureRecord,
 } from './operations.mjs';
-import {checkDrawing} from './svg-output.mjs';
-
-const MAX_FILES = 12;
-const MAX_INPUT_BYTES = 16 * 1024 * 1024;
-const MAX_RESULT_BYTES = 24 * 1024 * 1024;
 const runtime = 'browser-worker';
 const element = id => document.getElementById(id);
 const source = element('source');
@@ -17,12 +13,14 @@ const jobs = [];
 let selected = null;
 let active = null;
 let workspace = false;
-const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG'};
+const labels = {dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
 const jobRoute = job => routesFor(job.format, runtime, {includeLab: allowLab.checked})
   .find(op => op.id === job.target);
 
 function clearResult(job) {
+  if (job.failureUrl) URL.revokeObjectURL(job.failureUrl);
+  job.failureUrl = null;
   if (!job.result) return;
   for (const url of job.result.urls) URL.revokeObjectURL(url);
   job.result = null;
@@ -40,6 +38,10 @@ function showDetails() {
     report.removeAttribute('href');
     preview.removeAttribute('src');
   }
+  const failure = element('failure-report');
+  failure.hidden = !job?.failureUrl;
+  if (job?.failureUrl) failure.href = job.failureUrl;
+  else failure.removeAttribute('href');
   if (!job) return;
 
   const {result} = job;
@@ -59,18 +61,26 @@ function showDetails() {
     result.record.output.bytes.toLocaleString() + ' bytes · Unverified fidelity';
   element('checks').textContent = result.record.validation.checks.join('. ') + '.';
   const units = result.format === 'dxf' ? 'mm' : result.record.details.units;
-  const [minX, minY, maxX, maxY] = result.bounds;
-  element('bounds').textContent = result.entityCount + (result.entityCount === 1 ? ' entity · ' : ' entities · ') +
+  element('drawing').hidden = !result.previewUrl;
+  if (result.bounds) {
+    const [minX, minY, maxX, maxY] = result.bounds;
+    element('bounds').textContent = result.entityCount + (result.entityCount === 1 ? ' entity · ' : ' entities · ') +
     'X ' + minX + ' to ' + maxX + ' · Y ' + minY + ' to ' + maxY + ' ' + units;
-  element('bounds').hidden = !workspace;
+    element('bounds').hidden = !workspace;
+  } else {
+    const d=result.record.details;
+    element('bounds').textContent = 'Revision: '+(d.version??'unknown')+'; units: '+(d.units??'unknown')+'; top-level records: '+result.entityCount+'; '+Object.entries(d.entityCounts).map(([k,v])=>k+': '+v).join(', ');
+    element('bounds').hidden = false;
+  }
   element('warnings').replaceChildren(...result.record.details.warnings.map(warning => {
     const item = document.createElement('li');
     item.textContent = warning;
     return item;
   }));
-  if (preview.getAttribute('src') !== result.previewUrl) preview.src = result.previewUrl;
+  if (!result.previewUrl) preview.removeAttribute('src');
+  else if (preview.getAttribute('src') !== result.previewUrl) preview.src = result.previewUrl;
   const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
-  output.download = stem + '-converted.' + result.format;
+  output.download = stem + (result.format==='json'?'-inspection.json':'-converted.'+result.format);
   output.href = result.outputUrl;
   report.download = stem + '-processing-record.json';
   report.href = result.reportUrl;
@@ -108,7 +118,7 @@ function chooseMode(useWorkspace) {
 }
 
 function requestFor(job) {
-  return {operation: jobRoute(job).id, includeLab: allowLab.checked, checksum: checksum.checked};
+  return {schemaVersion: SCHEMA_VERSION, operation: jobRoute(job).id, includeLab: allowLab.checked, checksum: checksum.checked};
 }
 
 function enqueue(job) {
@@ -118,13 +128,20 @@ function enqueue(job) {
   job.message = 'Queued';
 }
 
-function finish(job, state, message, continueQueue = true) {
+function finish(job, state, message, continueQueue = true, error = null, phase = 'queue') {
+  const elapsedMs = active?.job === job ? performance.now()-active.started : 0;
   if (active?.job === job) {
     const run = active;
     active = null;
     clearTimeout(run.timer);
     run.worker?.terminate();
     if (run.reader.readyState === FileReader.LOADING) run.reader.abort();
+  }
+  if (state === 'failed' || state === 'cancelled') {
+    clearResult(job);
+    const issue = error ?? new OperationError(state==='cancelled'?'cancelled':'runtime',state==='cancelled'?'CANCELLED':'WORKER_FAILURE',message);
+    const record = failureRecord(job.request,runtime,issue,{phase,inputBytes:job.file.size,elapsedMs});
+    job.failureUrl = URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
   }
   job.state = state;
   job.message = message;
@@ -133,12 +150,14 @@ function finish(job, state, message, continueQueue = true) {
   if (continueQueue) pump();
 }
 
-function accept(job, result) {
-  checkDrawing(result.preview, result.entityCount);
+function accept(job, result, deadline) {
+  const checkDeadline=()=>{if(performance.now()>=deadline)throw new OperationError('resource','TIMEOUT','Processing timed out. No output retained.');};
+  checkDeadline();
+  validateResult(result,job.request,job.file.size,runtime);
+  checkDeadline();
   const {record} = result;
-  record.validation.checks.push('Generated SVG preview passed XML structure, viewport and shape count checks');
   const report = new Blob([JSON.stringify(record, null, 2)], {type: 'application/json'});
-  const separatePreview = result.format !== 'svg';
+  const separatePreview = result.preview !== null && result.format !== 'svg';
   const bytes = result.output.byteLength + (separatePreview ? result.preview.byteLength : 0) + report.size;
   if (bytes + jobs.reduce((sum, item) => sum + (item.result?.bytes ?? 0), 0) > MAX_RESULT_BYTES) {
     throw new OperationError('resource', 'RESULT_BUDGET', 'Results exceed 24 MiB. Download and remove a result before retrying.');
@@ -151,7 +170,7 @@ function accept(job, result) {
   }
   try {
     const outputUrl = url(new Blob([result.output], {type: result.mime}));
-    const previewUrl = separatePreview ? url(new Blob([result.preview], {type: 'image/svg+xml'})) : outputUrl;
+    const previewUrl = result.preview === null ? null : separatePreview ? url(new Blob([result.preview], {type: 'image/svg+xml'})) : outputUrl;
     job.result = {
       format: result.format, bounds: result.bounds, entityCount: result.entityCount, record,
       outputUrl, previewUrl, reportUrl: url(report), urls, bytes,
@@ -167,7 +186,7 @@ function pump() {
   const job = jobs.find(item => item.state === 'queued');
   if (!job) return;
   const reader = new FileReader();
-  const run = {job, reader, worker: null, timer: null};
+  const run = {job, reader, worker: null, timer: null, started: performance.now()};
   active = run;
   job.state = 'running';
   job.message = 'Processing locally…';
@@ -175,7 +194,7 @@ function pump() {
   syncControls();
 
   run.timer = setTimeout(() => {
-    if (active === run) finish(job, 'failed', 'Processing timed out. No output retained.');
+    if (active === run) finish(job, 'failed', 'Processing timed out. No output retained.', true, new OperationError('resource','TIMEOUT','Processing timed out. No output retained.'), 'deadline');
   }, TIMEOUT_MS);
   reader.onerror = () => {
     if (active === run) finish(job, 'failed', 'Unable to read the local file.');
@@ -192,15 +211,28 @@ function pump() {
       worker.onmessageerror = workerError;
       worker.onmessage = ({data}) => {
         if (active !== run) return;
+        if (!data || typeof data!=='object' || Array.isArray(data)) {
+          finish(job,'failed','Invalid worker response. No output retained.',true,new OperationError('validation','RESULT_SCHEMA','Invalid worker response. No output retained.'),'validation');
+          return;
+        }
         if (data.error) {
-          finish(job, 'failed', data.error.message);
+          try {
+            const record=validateFailureRecord(data.record,job.request,job.file.size,runtime);
+            const e=record.error;
+            if(data.error.code!==e.code||data.error.category!==e.category||data.error.message!==e.message)throw new OperationError('validation','FAILURE_SCHEMA','Invalid failure record.');
+            const safe=new OperationError(e.category,e.code,e.message);
+            finish(job,'failed',safe.message,true,safe,'operation');
+          } catch(error) {
+            finish(job,'failed',problem(error).message,true,error,'validation');
+          }
           return;
         }
         try {
-          accept(job, data.result);
-          finish(job, 'done', 'Conversion complete. Fidelity remains unverified.');
+          accept(job, data.result, run.started+TIMEOUT_MS);
+          if(performance.now()>=run.started+TIMEOUT_MS)throw new OperationError('resource','TIMEOUT','Processing timed out. No output retained.');
+          finish(job, 'done', data.result.format==='json'?'Inspection complete. Geometry remains unverified.':'Conversion complete. Fidelity remains unverified.');
         } catch (error) {
-          finish(job, 'failed', problem(error).message);
+          finish(job, 'failed', problem(error).message, true, error, error?.code==='TIMEOUT'?'deadline':'validation');
         }
       };
       const bytes = reader.result;
@@ -313,8 +345,7 @@ convertButton.onclick = () => {
 cancelButton.onclick = () => {
   for (const job of jobs) {
     if (job.state === 'queued') {
-      job.state = 'cancelled';
-      job.message = 'Cancelled before processing.';
+      finish(job, 'cancelled', 'Cancelled before processing.', false);
     }
   }
   if (active) finish(active.job, 'cancelled', 'Queue cancelled. No pending output retained.', false);
