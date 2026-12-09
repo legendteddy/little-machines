@@ -129,13 +129,16 @@ def main():
             def process(op,raw,expect_code=None,cancel=False):
                 context.set_offline(False)
                 page.locator("#probe").set_input_files({"name":"test.cad","mimeType":"application/octet-stream","buffer":raw})
-                page.evaluate("""operation=>new Promise((resolve,reject)=>{
+                page.evaluate("""async operation=>{
+                  const {loadEngine}=await import('/cad-reuse/load-assets.mjs');
+                  const asset=await loadEngine(operation);
+                  return new Promise((resolve,reject)=>{
                   const w=window.probeWorker=new Worker('/worker.mjs',{type:'module'});
                   const timer=setTimeout(()=>reject(Error('prepare timeout')),15000);
                   w.onerror=e=>{clearTimeout(timer);reject(Error(e.message))};
                   w.onmessage=({data})=>{clearTimeout(timer);data.kind==='ready'?resolve():reject(Error(JSON.stringify(data)))};
-                  w.postMessage({kind:'prepare',operation});
-                })""",op)
+                  w.postMessage({kind:'prepare',operation,asset},[asset]);
+                })}""",op)
                 context.set_offline(True)
                 before=len(server.requests)
                 out=page.evaluate("""async ({operation,cancel})=>{

@@ -1,0 +1,49 @@
+name: Product preview (isolated)
+on:
+  push:
+    branches: ['agents/product-preview']
+permissions:
+  contents: read
+concurrency:
+  group: little-machines-product-preview
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: '2'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pinned test dependencies and contracts
+        run: |
+          set -euo pipefail
+          node --version
+          python3 -m venv /tmp/product-venv
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
+          /tmp/product-venv/bin/playwright install chromium
+          node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
+      - name: Locked browser engine builds
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+          curl -fsSL --max-time 90 https://github.com/wasm-bindgen/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz -o /tmp/bindgen.tar.gz
+          echo '9687f3bb551b9f66f37ed32a40d7913a00f7962db653054e56857bc306c3227f  /tmp/bindgen.tar.gz' | sha256sum -c -
+          mkdir /tmp/bindgen
+          tar -xzf /tmp/bindgen.tar.gz -C /tmp/bindgen --strip-components=1
+          python3 experiments/cad-reuse/build-assets.py --bindgen /tmp/bindgen/wasm-bindgen --engine both
+      - name: Existing hybrid and planar browser regressions
+        run: |
+          set -euo pipefail
+          /tmp/product-venv/bin/python experiments/cad-reuse/hybrid-test.py /tmp/hybrid-qa --browser chromium --dwg
+          /tmp/product-venv/bin/python experiments/converter-ui/test.py --browser chromium
+      - name: Assemble and exercise actual static product
+        run: |
+          set -euo pipefail
+          python3 experiments/product-preview/build.py /tmp/little-machines-site
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site
+          echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
+          echo 'No site deployment or engine artifact upload.'

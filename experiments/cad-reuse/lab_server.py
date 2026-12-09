@@ -9,9 +9,11 @@ HERE = Path(__file__).resolve().parent
 EXPERIMENTS = HERE.parent
 STATIC = {'/': ('converter-ui/index.html', 'text/html'), '/style.css': ('converter-ui/style.css', 'text/css'), '/app.mjs': ('converter-ui/app.mjs', 'text/javascript'), '/operations.mjs': ('converter-ui/operations.mjs', 'text/javascript'), '/svg-output.mjs': ('converter-ui/svg-output.mjs', 'text/javascript'), '/dxf-inspect.mjs': ('converter-ui/dxf-inspect.mjs', 'text/javascript'), '/qa-q03/build-identity.mjs': ('converter-ui/qa-q03/build-identity.mjs', 'text/javascript'), '/cad-reuse/hybrid.mjs': ('cad-reuse/hybrid.mjs', 'text/javascript'), '/worker.mjs': ('converter-ui/worker.mjs', 'text/javascript'), '/dxf-svg/dxf-svg.mjs': ('dxf-svg/dxf-svg.mjs', 'text/javascript'), '/svg-dxf/svg-dxf.mjs': ('svg-dxf/svg-dxf.mjs', 'text/javascript')}
 PATHS = {key:(EXPERIMENTS/value[0],value[1]) for key,value in STATIC.items()}
-for name in ("availability.mjs","craft.js","craft-bytes.mjs","acadrust.js","acadrust-bytes.mjs"):
+for name in ("load-assets.mjs","asset-loader.worker.mjs"):
+    PATHS["/cad-reuse/"+name] = (HERE/name,"text/javascript")
+for name in ("availability.mjs","craft.js","craft_bg.wasm","acadrust.js","acadrust_bg.wasm"):
     if (HERE/"dist"/name).is_file():
-        PATHS["/cad-reuse/dist/"+name] = (HERE/"dist"/name,"text/javascript")
+        PATHS["/cad-reuse/dist/"+name] = (HERE/"dist"/name,"application/wasm" if name.endswith(".wasm") else "text/javascript")
 CSP = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; worker-src 'self'; img-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 class Handler(BaseHTTPRequestHandler):
@@ -25,7 +27,8 @@ class Handler(BaseHTTPRequestHandler):
         file,mime = PATHS[path]
         self.send_response(200)
         self.send_header("Content-Type",mime)
-        self.send_header("Content-Security-Policy",CSP)
+        self.send_header("Content-Security-Policy",CSP.replace("connect-src 'none'","connect-src 'self'") if path.endswith("/asset-loader.worker.mjs") else CSP)
+        self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Cache-Control","no-store")
         self.end_headers()
         self.wfile.write(file.read_bytes())

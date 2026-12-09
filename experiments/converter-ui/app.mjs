@@ -49,7 +49,7 @@ function showDetails() {
   if (!job) return;
 
   const {result} = job;
-  const op = jobRoute(job);
+  const op = jobRoute(job) ?? (result && routesFor(job.format,runtime,{includeLab:true,includeHybrid}).find(o=>o.id===result.record.operation));
   element('selected-name').textContent = job.file.name;
   element('format').textContent = (labels[job.format] ?? 'Undetermined format') + ' · ' +
     job.file.size.toLocaleString() + ' bytes';
@@ -70,7 +70,7 @@ function showDetails() {
     const [minX, minY, maxX, maxY] = result.bounds;
     element('bounds').textContent = result.entityCount + (result.entityCount === 1 ? ' entity · ' : ' entities · ') +
     'X ' + minX + ' to ' + maxX + ' · Y ' + minY + ' to ' + maxY + ' ' + units;
-    element('bounds').hidden = !workspace;
+    element('bounds').hidden = false;
   } else if(op?.hybrid) {
     const d=result.record.details;
     element('bounds').textContent=d.kind==='typed-tag-readback'?'Revision: '+d.version+'; '+d.tagCount+' typed group tags; no geometry preview.':'Experimental DWG candidate; diagnostics in processing record. No geometry preview.';
@@ -86,7 +86,11 @@ function showDetails() {
     return item;
   }));
   if (!result.previewUrl) preview.removeAttribute('src');
-  else if (preview.getAttribute('src') !== result.previewUrl) preview.src = result.previewUrl;
+  else if (preview.getAttribute('src') !== result.previewUrl) {
+    preview.src = result.previewUrl;
+    element('drawing').dataset.zoom='fit';
+    element('zoom').value='fit';
+  }
   const stem = job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0, 100) || 'drawing';
   output.download = stem + (result.format==='json'?'-inspection.json':'-converted.'+result.format);
   output.textContent=op?.hybrid?'Download unverified Lab candidate':'Download output';
@@ -97,6 +101,9 @@ function showDetails() {
 
 function syncControls() {
   const pending = jobs.some(job => job.state === 'queued');
+  const ready=jobs.filter(job=>job.state==='ready'&&jobRoute(job)).length;
+  element('queue-count').textContent=jobs.length+' '+(jobs.length===1?'file':'files')+' · '+jobs.filter(j=>j.state==='done').length+' complete';
+  convertButton.textContent=ready?'Process '+ready+' '+(ready===1?'file':'files'):'Process ready files';
   allowLab.disabled = Boolean(active) || pending;
   source.disabled = !workspace && Boolean(active);
   element('quick').disabled = jobs.length > 1;
@@ -106,6 +113,7 @@ function syncControls() {
     const immovable = job.state === 'queued' || job.state === 'running';
     job.inspect.setAttribute('aria-pressed', String(job === selected));
     job.line.textContent = job.message;
+    job.row.dataset.state=job.state;
     job.targetSelect.closest('label').hidden = !job.hasTargets;
     job.targetSelect.disabled = !allowLab.checked || immovable;
     job.retry.hidden = !['failed', 'cancelled'].includes(job.state) || !jobRoute(job);
@@ -119,7 +127,7 @@ function chooseMode(useWorkspace) {
   element('quick').setAttribute('aria-pressed', String(!workspace));
   element('workspace').setAttribute('aria-pressed', String(workspace));
   source.multiple = workspace;
-  source.labels[0].textContent = workspace ? 'Choose local files' : 'Choose a local file';
+  element('source-label').textContent = workspace ? 'Choose local files' : 'Choose a local file';
   element('capacity').textContent = workspace
     ? 'Up to 12 files, 2 MiB per file and 16 MiB of source files in the workspace.'
     : 'One file at a time, up to 2 MiB.';
@@ -143,6 +151,7 @@ function finish(job, state, message, continueQueue = true, error = null, phase =
     const run = active;
     active = null;
     clearTimeout(run.timer);
+    run.abort?.abort();
     run.worker?.terminate();
     if (run.reader.readyState === FileReader.LOADING) run.reader.abort();
   }
@@ -208,9 +217,19 @@ function pump() {
   reader.onerror = () => {
     if (active === run) finish(job, 'failed', 'Unable to read the local file.');
   };
-  reader.onload = () => {
+  reader.onload = async () => {
     if (active !== run) return;
     try {
+      let asset;
+      if(jobRoute(job)?.hybrid){
+        run.abort=new AbortController();
+        job.message='Preparing conversion engine…';
+        status(job.message);syncControls();
+        const {loadEngine}=await import('../cad-reuse/load-assets.mjs');
+        if(active!==run)return;
+        asset=await loadEngine(job.request.operation,run.abort.signal);
+        if(active!==run)return;
+      }
       const worker = new Worker('./worker.mjs', {type: 'module'});
       run.worker = worker;
       const workerError = () => {
@@ -251,10 +270,10 @@ function pump() {
           finish(job, 'failed', problem(error).message, true, error, error?.code==='TIMEOUT'?'deadline':'validation');
         }
       };
-      if(jobRoute(job)?.hybrid)worker.postMessage({kind:'prepare',operation:job.request.operation});
+      if(jobRoute(job)?.hybrid)worker.postMessage({kind:'prepare',operation:job.request.operation,asset},[asset]);
       else{const bytes=reader.result;worker.postMessage({...job.request,bytes},[bytes]);}
     } catch {
-      finish(job, 'failed', 'Unable to start the conversion worker.');
+      if(active===run)finish(job, 'failed', 'Unable to prepare the conversion engine. No output retained.');
     }
   };
   try {
@@ -326,9 +345,9 @@ async function add(file) {
   syncControls();
 }
 
-source.addEventListener('change', () => {
-  const files = [...source.files];
-  source.value = '';
+function intake(files){
+  if(source.disabled)return;
+  if(!workspace)files=files.slice(0,1);
   const skipped = [];
   let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
   for (const file of files) {
@@ -345,7 +364,15 @@ source.addEventListener('change', () => {
   }
   element('intake-note').textContent = skipped.slice(0, 3).join(' ');
   if (files.length > 0 && jobs.length > 0) status('Review the detected formats and choose targets.');
-});
+}
+source.addEventListener('change',()=>{const files=[...source.files];source.value='';intake(files);});
+const drop=element('drop-zone');
+drop.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();drop.dataset.drag='true';}});
+drop.addEventListener('dragleave',e=>{if(!drop.contains(e.relatedTarget))delete drop.dataset.drag;});
+drop.addEventListener('drop',e=>{e.preventDefault();delete drop.dataset.drag;intake([...e.dataTransfer.files]);});
+document.addEventListener('dragover',e=>{if(e.dataTransfer.types.includes('Files'))e.preventDefault();});
+document.addEventListener('drop',e=>{if(e.dataTransfer.files.length)e.preventDefault();});
+element('zoom').addEventListener('change',e=>{element('drawing').dataset.zoom=e.target.value;});
 
 element('quick').onclick = () => chooseMode(false);
 element('workspace').onclick = () => chooseMode(true);

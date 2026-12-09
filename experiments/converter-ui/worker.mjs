@@ -1,7 +1,7 @@
 import {failureRecord, problem, runOperation, prepareLabOperation} from './operations.mjs';
 self.onmessage = async ({data}) => {
   if(data?.kind==='prepare'){
-    try{await prepareLabOperation(data.operation);self.postMessage({kind:'ready'});}
+    try{await prepareLabOperation(data.operation,data.asset);self.postMessage({kind:'ready'});}
     catch(error){self.postMessage({kind:'prepare-failed',error:problem(error)});}
     return;
   }

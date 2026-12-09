@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Exercise the actual assembled static site, not a separate UI prototype."""
+import argparse
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+from urllib.parse import urlsplit
+from tempfile import TemporaryDirectory
+import sys
+import ezdxf
+from playwright.sync_api import sync_playwright,expect
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE.parent/"cad-reuse"))
+from lab_server import CSP
+
+def main(root):
+    requests=[]
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            path=urlsplit(self.path).path
+            requests.append(path)
+            rel=path.lstrip("/")
+            if path.endswith("/"):rel+="index.html"
+            target=(root/rel).resolve()
+            if not target.is_relative_to(root) or not target.is_file() or target.name=="_headers":
+                self.send_error(404);return
+            mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm"}.get(target.suffix)
+            if not mime:self.send_error(404);return
+            self.send_response(200)
+            self.send_header("Content-Type",mime)
+            self.send_header("Content-Security-Policy",CSP.replace("connect-src 'none'","connect-src 'self'") if path.endswith("/asset-loader.worker.mjs") else CSP)
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.end_headers()
+            self.wfile.write(target.read_bytes())
+        def log_message(self,*args):pass
+    server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
+    Thread(target=server.serve_forever,daemon=True).start()
+    try:
+        with sync_playwright() as p,TemporaryDirectory() as temp:
+            browser=p.chromium.launch()
+            ctx=browser.new_context(accept_downloads=True,service_workers="block",viewport={"width":1280,"height":900})
+            origin=f"http://127.0.0.1:{server.server_port}"
+            blocked=[]
+            def route(r):
+                req=r.request
+                if (req.url.startswith(origin+"/") and req.method=="GET" and not req.post_data) or req.url.startswith("blob:"+origin+"/"):r.continue_()
+                else:blocked.append(req.url);r.abort()
+            ctx.route("**/*",route)
+            page=ctx.new_page()
+            errors=[]
+            page.on("pageerror",lambda error:errors.append(str(error)))
+            page.goto(origin+"/")
+            expect(page.get_by_role("link",name="Open CAD Converter")).to_be_visible()
+            assert not any("wasm" in r or "acadrust" in r for r in requests)
+            page.get_by_role("link",name="Open CAD Converter").click()
+            expect(page.get_by_role("heading",name="CAD Converter")).to_be_visible()
+            doc=ezdxf.new("R2000");doc.units=4
+            doc.modelspace().add_line((0,0),(120,80));doc.modelspace().add_circle((40,30),10)
+            src=Path(temp)/"fixture.dxf";doc.saveas(src);raw=src.read_bytes()
+            page.evaluate("""bytes=>{const dt=new DataTransfer();dt.items.add(new File([new Uint8Array(bytes)],'drawing.dxf'));document.querySelector('#drop-zone').dispatchEvent(new DragEvent('drop',{dataTransfer:dt,bubbles:true,cancelable:true}));}""",list(raw))
+            expect(page.locator(".job-status")).to_contain_text("DXF detected")
+            expect(page.locator("#convert")).to_be_disabled()
+            page.get_by_label("Choose laboratory targets manually").check()
+            page.locator(".target").select_option("dxf-svg")
+            page.locator("#convert").click()
+            expect(page.locator("#preview")).to_be_visible()
+            page.locator("#preview").evaluate("(img)=>img.decode()")
+            assert not any(r.endswith(".wasm") for r in requests),requests
+            page.locator("#zoom").select_option("200")
+            expect(page.locator("#drawing")).to_have_attribute("data-zoom","200")
+            page.locator(".target").select_option("dxf-binary")
+            page.locator("#convert").click()
+            expect(page.locator("#result-summary")).to_contain_text("Unverified fidelity",timeout=20000)
+            with page.expect_download() as download:page.locator("#download").click()
+            dest=Path(temp)/"output.dxf";download.value.save_as(dest)
+            assert dest.read_bytes().startswith(b"AutoCAD Binary DXF")
+            parsed=ezdxf.readfile(dest)
+            audit=parsed.audit()
+            assert not audit.errors and not audit.fixes and len(parsed.modelspace())==2
+            assert [r for r in requests if r.endswith(".wasm")]==["/cad-reuse/dist/craft_bg.wasm"],requests
+            assert not any("acadrust" in r or "-bytes.mjs" in r for r in requests),requests
+            # The real page is network-denied, not merely offline in the test.
+            assert page.evaluate("""async()=>{try{await fetch('/cad-reuse/dist/craft_bg.wasm');return false;}catch{return true;}}""")
+            page.set_viewport_size({"width":360,"height":800})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            page.locator(".inspect").focus()
+            page.keyboard.press("Tab");expect(page.locator(".target")).to_be_focused()
+            assert not blocked and not errors,(blocked,errors)
+            print(json.dumps({"status":"pass","browser":browser.version,"viewport":[1280,360],"raw_wasm_requests":[r for r in requests if r.endswith(".wasm")],"base64_requests":0,"external_requests":0,"checks":["navigation","drag-drop","manual gate","real preview","zoom","independent binary readback","lazy engine delivery","document CSP","mobile reflow","keyboard"]}))
+            browser.close()
+    finally:server.shutdown();server.server_close()
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument("site",type=Path);main(p.parse_args().site.resolve())

@@ -15,6 +15,10 @@ M0 feasibility remains active; M1 is unqualified. No public release or productio
 
 M2 includes basic agent-friendly UI and machine-readable discovery. Do not publish skills/tools for nonexistent operations. The order after M1 is adjustable by demonstrated need.
 
+## Current development priority
+
+Build the isolated product preview on the Hybrid CAD Lab checkpoint using hosted builds and browser tests. M0/M1 release status and all independent gates below remain unchanged; the immediate focus is product interaction, static delivery, accessibility and lean architecture. Retain existing AutoCAD evidence and defer additional proprietary tests and broad DWG repair pending separate approval. No public deployment or production capabilities.
+
 ## M0 / M1 qualification priorities
 
 - Resolve planar P0 compatibility and silent-loss regressions, then run independent CAD application and geometry checks. Maintain explicit version/unit/entity scopes and loss warnings.

@@ -37,3 +37,7 @@ Use new evidence directories each run. The test harness and private server share
 ## Attribution
 
 Little Machines remains GPL-3.0 under the existing LICENSE. craft-dxf and craft-codepage originate from ArtCraft Team and craft-libs contributors, copyright 2026, MIT OR Apache-2.0: https://github.com/storytold/craft-libs/tree/dac0a27ac63fc7e77d78a94a0485466e6c3771a3 (upstream NOTICE, LICENSE-MIT, LICENSE-APACHE and ATTRIBUTION.md). Cargo.lock pins source and transitive package identities. acadrust 0.6.9 is MPL-2.0, registry archive SHA-256 a0dcab7f550953dff02252a0b941a47918142097d50071311135253f0c5fd84f; upstream identity and ACadSharp MIT attribution described in REPORT.md and upstream notices. No vendored source or public generated binary distribution in this change. Complete dependency/notice and release-license review remains a gate.
+
+## Successor product preview
+
+The isolated product-preview branch replaces Base64 asset delivery with bounded raw WASM through an asset-only loader worker. The historical AutoCAD evidence above remains unchanged; the hosted workflow runs portable browser/fixture checks without invoking proprietary software. See docs/ARCHITECTURE.md for the delivery boundary. Static product build and tests are under experiments/product-preview; no hosted publication or engine artifacts.

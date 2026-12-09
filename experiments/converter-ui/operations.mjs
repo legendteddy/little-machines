@@ -292,9 +292,9 @@ export function validateResult(result,request,expectedBytes,runtime){
   return result;
 }
 
-export async function prepareLabOperation(id){
+export async function prepareLabOperation(id,bytes){
   const op=operations.find(o=>o.id===id&&o.hybrid);
   if(!op)issue('unsupported','ROUTE_UNAVAILABLE','Unknown hybrid route.');
-  try{await prepareHybrid(op);}
+  try{await prepareHybrid(op,bytes);}
   catch{issue('runtime','ENGINE_UNAVAILABLE','Local pinned engine could not be initialized. No input processed.');}
 }

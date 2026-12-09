@@ -1,6 +1,5 @@
 """Generate local-only WASM modules from exact locked Rust builds; never commit dist."""
 import argparse
-import base64
 import hashlib
 import json
 import subprocess
@@ -34,10 +33,11 @@ def main():
                         str(target/"wasm32-unknown-unknown"/"release"/(NAMES[engine]+".wasm"))], check=True)
         wasm = (dist/(engine+"_bg.wasm")).read_bytes()
         sha = hashlib.sha256(wasm).hexdigest()
-        (dist/(engine+"-bytes.mjs")).write_text("export const pin="+json.dumps(PINS[engine])+";\nexport const sha256="+json.dumps(sha)+";\nexport const base64="+json.dumps(base64.b64encode(wasm).decode())+";\n", encoding="ascii")
+        (dist/(engine+"-identity.json")).write_text(json.dumps({"pin":PINS[engine],"sha256":sha,"bytes":len(wasm)}),encoding="ascii")
         print(engine, len(wasm), sha, flush=True)
-    engines = [name for name in PINS if (dist/(name+"-bytes.mjs")).exists() and (dist/(name+".js")).exists()]
-    (dist/"availability.mjs").write_text("export const engines="+json.dumps(engines)+";\n",encoding="ascii")
+    assets = {name:json.loads((dist/(name+"-identity.json")).read_text(encoding="ascii")) for name in PINS
+              if all((dist/(name+suffix)).is_file() for suffix in ("-identity.json",".js","_bg.wasm"))}
+    (dist/"availability.mjs").write_text("export const engines="+json.dumps(list(assets))+";\nexport const assets="+json.dumps(assets)+";\n",encoding="ascii")
 
 if __name__ == "__main__":
     main()

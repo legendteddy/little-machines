@@ -19,24 +19,23 @@ export const hybridDefs = [
 ];
 const isCraft = op => op.mode==='ascii'||op.mode==='binary';
 const engines = new Map();
-async function engine(op) {
+async function engine(op, bytes) {
   const name=isCraft(op)?'craft':'acadrust';
   if(!engines.has(name)) {
-    // The build script emits JS containing immutable WASM bytes, allowing
-    // initialization with connect-src 'none' and no runtime fetch().
+    if(!(bytes instanceof ArrayBuffer)||!bytes.byteLength||bytes.byteLength>8*1024*1024)throw Error('ENGINE_NOT_PREPARED');
     engines.set(name,(async()=>{
-      const mod=await import(new URL(name+'.js',prefix).href);
-      const asset=await import(new URL(name+'-bytes.mjs',prefix).href);
-      const bytes=Uint8Array.from(atob(asset.base64),c=>c.charCodeAt(0));
+      const {assets}=await import(new URL('availability.mjs',prefix).href);
+      const asset=assets[name];
       const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-      if(hash!==asset.sha256 || asset.pin!==op.pin) throw Error('ENGINE_IDENTITY');
+      if(!asset||bytes.byteLength!==asset.bytes||hash!==asset.sha256||asset.pin!==op.pin)throw Error('ENGINE_IDENTITY');
+      const mod=await import(new URL(name+'.js',prefix).href);
       await mod.default({module_or_path:bytes});
       return {mod,hash};
     })());
   }
   return engines.get(name);
 }
-export async function prepareHybrid(op){await engine(op);}
+export async function prepareHybrid(op,bytes){await engine(op,bytes);}
 export async function executeHybrid(op,input) {
   const {mod,hash}=await engine(op);
   if(isCraft(op)){

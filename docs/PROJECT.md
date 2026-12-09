@@ -63,3 +63,7 @@ Prioritise DWG → DXF, DXF inspection, DXF → SVG, SVG → DXF. Investigate DX
 ## Release policy
 
 Experimental features must be labelled and excluded from production capability discovery unless explicitly marked experimental. Reports describe checks actually run, not absolute correctness. CNC outputs require manufacturing-context review before cutting; no production guarantee. See ROADMAP.md for gates.
+
+## Product development focus (2026-12-09)
+
+The next bounded vertical slice is the actual static website and converter experience, built and tested remotely. Preserve qualified evidence and engine pins; no further proprietary application execution or broad DWG repair without separate approval. End users need only a normal browser visiting the eventual website. No additional applications, public preview, production registration or binary publication are authorised by this development work.

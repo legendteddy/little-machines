@@ -3,18 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>CAD Converter Lab | Little Machines</title>
+  <title>CAD Converter | Little Machines · Development preview</title>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.mjs"></script>
 </head>
 <body>
   <main>
     <header class="masthead">
-      <span class="brand">Little Machines</span>
-      <span class="badge">CAD Lab</span>
+      <a class="brand" href="../" aria-label="Little Machines home">Little Machines</a>
+      <span class="badge">Development preview</span>
     </header>
-    <h1>CAD Converter</h1>
-    <p class="intro">Inspect and convert supported planar drawings on this device.</p>
+    <div class="tool-heading"><div><p class="eyebrow">FILE CONVERTER / CAD</p><h1>CAD Converter</h1><p class="intro">Inspect drawings, export geometry and rewrite CAD files.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
 
     <div class="modes" role="group" aria-label="Conversion workspace">
       <button id="quick" aria-pressed="true">Quick Convert</button>
@@ -24,15 +23,20 @@
     <div class="layout">
       <section class="panel intake" aria-labelledby="files-heading">
         <h2 id="files-heading">Source files</h2>
-        <label for="source">Choose a local file</label>
-        <input type="file" id="source" aria-describedby="capacity">
-        <p class="note" id="capacity">One file at a time, up to 2 MiB.</p>
+        <div id="drop-zone" class="drop-zone">
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+          <label for="source" id="source-label">Choose a local file</label>
+          <input type="file" id="source" aria-describedby="capacity">
+          <p class="note">or drop files here</p>
+          <p class="note" id="capacity">One file at a time, up to 2 MiB.</p>
+        </div>
         <div class="routing">
           <h3 id="routing-title">Smart Mode</h3>
           <p id="routing-description">Detects formats from their contents. There are no stable automatic routes in this build.</p>
           <label><input id="allow-lab" type="checkbox"> Choose laboratory targets manually</label>
         </div>
         <p class="note" id="intake-note" role="status"></p>
+        <div class="queue-heading"><h3>Queue</h3><p class="note" id="queue-count">0 files · 0 complete</p></div>
         <ul id="jobs" aria-label="Conversion queue"></ul>
         <div class="actions">
           <button id="convert" class="primary" disabled>Process ready files</button>
@@ -42,8 +46,8 @@
       </section>
 
       <section class="panel inspection" aria-labelledby="details-heading">
-        <h2 id="details-heading">Drawing details</h2>
-        <p id="empty" class="note">Select a file to inspect its route and conversion result.</p>
+        <h2 id="details-heading">Review &amp; output</h2>
+        <div id="empty" class="empty"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 15l3-4 5 6H8z"/></svg><h3>Review a drawing</h3><p class="note">Add a file to see compatible operations, limitations and available previews.</p></div>
         <div id="details" hidden>
           <h3 id="selected-name"></h3>
           <p id="format"></p>
@@ -52,7 +56,7 @@
           <a id="failure-report" download="failure-record.json" hidden>Download failure record</a>
           <div id="result" hidden>
             <p id="result-summary"></p>
-            <div id="drawing" class="drawing"><img id="preview" alt="Generated centreline drawing preview"></div>
+            <div id="drawing" class="drawing" data-zoom="fit"><div class="preview-toolbar"><span>Generated geometry</span><label for="zoom">Zoom <select id="zoom"><option value="fit">Fit</option><option value="125">125%</option><option value="150">150%</option><option value="200">200%</option></select></label></div><div class="viewport" tabindex="0" aria-label="Drawing preview, scroll to inspect"><img id="preview" alt="Generated centreline drawing preview"></div></div>
             <p id="bounds" class="note"></p>
             <p class="note" id="checks"></p>
             <ul id="warnings"></ul>
@@ -66,7 +70,7 @@
         <p class="note">Processing records are created locally and downloaded on request.</p>
       </section>
     </div>
-    <footer>Laboratory results require independent review before production use.</footer>
+    <footer><span>Development preview · No production capability has been released.</span><span>Review laboratory results before professional use.</span></footer>
   </main>
   <template id="job-template">
     <li class="job">
