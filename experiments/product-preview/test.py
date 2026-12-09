@@ -246,7 +246,10 @@ def main(root, screenshots=None, axe_path=None, live_url=None):
             assert len(sample_doc.modelspace())==4 and not sample_audit.errors and not sample_audit.fixes
             # Batch warnings belong to every selected route, and each completed row
             # exposes its own download independently of the detail selection.
+            page.locator(".job .remove").click()
             page.get_by_role("button",name="CAD Workspace").click()
+            page.get_by_role("button",name="Try a sample drawing").click()
+            expect(page.locator(".job-status")).to_contain_text("SVG detected")
             page.locator("#source").set_input_files({"name":"second.dxf","mimeType":"application/dxf","buffer":raw})
             rows=page.locator(".job")
             expect(rows).to_have_count(2)

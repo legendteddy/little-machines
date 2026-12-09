@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 import {detectFormat, INPUT_LIMIT, routesFor, runOperation, validateResult, validateDxfOutput, failureRecord, validateFailureRecord, OperationError, SCHEMA_VERSION, RECORD_SCHEMA_VERSION} from './operations.mjs';
 import {checkDrawing} from './svg-output.mjs';
 const encode = string => new TextEncoder().encode(string);
@@ -141,4 +142,17 @@ test('declared build identities match actual Git source blobs',()=>{
   assert.equal(defs[0].build.ui,hash('app.mjs'));
   assert.equal(defs[1].build.engine,hash('dxf-inspect.mjs'));
   assert.equal(routesFor('svg','node',{includeLab:true})[0].build.engine,hash('../svg-dxf/svg-dxf.mjs'));
+});
+
+// Read the exact built-in UI fixture rather than maintaining a second copy.
+test('built-in sample is compatible with the supported SVG reconstruction subset',async()=>{
+  const app=readFileSync(new URL('./app.mjs',import.meta.url),'utf8');
+  const sample=app.match(/^const SAMPLE_SVG='([^']+)';$/m)?.[1];
+  assert.ok(sample,'sample fixture is missing');
+  const request=req('svg-dxf',sample);
+  const result=await runOperation(request,'node');
+  validateResult(result,request,request.bytes.byteLength,'node');
+  assert.equal(result.entityCount,4);
+  assert.deepEqual(result.bounds,[5,5,115,75]);
+  assert.equal(result.record.validation.status,'unverified');
 });

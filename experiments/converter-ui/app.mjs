@@ -29,7 +29,7 @@ const jobRoute = job => eligibleRoutes(job,allowLab.checked).find(op=>op.id===jo
 const detectedLabel=job=>job.binary?'Binary DXF':(labels[job.format]??'Unknown format');
 const routeTitles={'dxf-svg':'SVG · Planar export','svg-dxf':'DXF · Planar reconstruction','dxf-inspect':'JSON · DXF metadata'};
 // Synthetic, supported SVG geometry. No external asset, user file or automatic routing.
-const SAMPLE_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="80mm" viewBox="0 0 120 80"><polygon points="5,5 115,5 115,60 100,60 100,75 5,75" fill="none" stroke="black"/><circle cx="25" cy="25" r="5" fill="none" stroke="black"/><circle cx="90" cy="25" r="5" fill="none" stroke="black"/><circle cx="25" cy="55" r="5" fill="none" stroke="black"/></svg>';
+const SAMPLE_SVG='<svg xmlns="http://www.w3.org/2000/svg" width="120mm" height="80mm" viewBox="0 0 120 80"><polygon points="5 5 115 5 115 60 100 60 100 75 5 75" fill="none" stroke="black"/><circle cx="25" cy="25" r="5" fill="none" stroke="black"/><circle cx="90" cy="25" r="5" fill="none" stroke="black"/><circle cx="25" cy="55" r="5" fill="none" stroke="black"/></svg>';
 function outputFilename(job){
   const stem=job.file.name.replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_. -]/g, '_').slice(0,100)||'drawing';
   return stem+(job.result.format==='json'?'-inspection.json':'-converted.'+job.result.format);
