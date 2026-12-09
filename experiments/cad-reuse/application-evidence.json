@@ -1,0 +1,138 @@
+{
+  "application_sha256": "44d10af0c32fb54c52b3a34751a8e9b7c860448d02089a0f09af68649f72b3e2",
+  "application_version": "Version Number: X.118.0.0 (UNICODE)",
+  "artifact_id": 16267695939,
+  "ciphertext_sha256": "28712cca75c09dac52e7229a8f362b71647f9b7696c1270000953cb239298faf",
+  "classification": "scoped actual synthetic readback only; other independent gates remain blocked",
+  "commit": "825c5aa86604633a01f16226461379aafbae9d61",
+  "job_id": 148181293676,
+  "local_application_report_sha256": "d5c9c88efbd5fc42141d1a2e7debc22ccd07c59bd90b3886718a8fa75301d7b6",
+  "native_browser_output_bytes_identical": true,
+  "records": [
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/geometry.source.dxf",
+      "input_sha256": "e7407efe8aca56f3de9711ab876f596c1f3d8716fd57d5e4a686fe1ef94939b6",
+      "log_sha256": "f82cdc10fa4e5ce4304aae35bcd3bf26d0b4579116a128a838b2e7a92a28ee2a",
+      "readback_sha256": "96f759a0a4f8591112dd3476e6aa3c2f4711efa583452ef5ff92113f84c40e0a",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/geometry.dxf",
+      "input_sha256": "854b059c6d35bc18f4a7cdc0c1d97469eb1cce47ebb274ace7fb6bcb75e1ed10",
+      "log_sha256": "b45d4347615bce272183c20a989441128415715a786db9c5cea71b3aef091cb9",
+      "readback_sha256": "890ca0f546cfd33956f77aa5ab470a75a017feccff88d91d8e8883f2acee9473",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/geometry.dwg",
+      "input_sha256": "99774e8374d63e51dd927fc32ad589c63f0d32404722b67b6c99c71b28cc30c8",
+      "log_sha256": "85b17822edda15b23cbdc7d8234eae18174470ecc887e2fe4bf92f3849521f9c",
+      "readback_sha256": "6eab6f7f2ad3ebf99cb5afd50cf5a852d06f17bfe87f9730d05e29aa4e38b3c3",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/ocs.source.dxf",
+      "input_sha256": "cb5567a9942a7ced82513389dd4809c1846ec0456659d51188d29368b0a19588",
+      "log_sha256": "c8a23ca5f26b0cf67cefe18069816aabe64265f0742d8c16f0bc9442ef753922",
+      "readback_sha256": "08f5803055715969c815c44de29327e09e9ea33aa2bd955203593541a053930f",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/ocs.dxf",
+      "input_sha256": "3100963e9451214480a74418a315c55c3e109435f3379a0ca52f801060288aae",
+      "log_sha256": "03d50c1367f08eed5e5095237a62e7edf029bf26f8c8858d7653858bef71fef5",
+      "readback_sha256": "ca8b285f6048ac0e8b6163b2c84aab80e1f202d66a1133fd2d2ac51948256d99",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/ocs.dwg",
+      "input_sha256": "27b46e45c933a08ac1106e81dfb64a622ca192a4343edf56c221604ad8ccea28",
+      "log_sha256": "238320ea527b7148e0c5b369673d242b3c59cdefbed8b07761044548696f0d13",
+      "readback_sha256": "59bf727ccad02de6cfd3441afaf804f0c65a5f89b66051968cc6b6ed51939fb9",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/blocks.source.dxf",
+      "input_sha256": "29447d8f93c3fef9763368af262bf75b9d2d14ee4abaf6f3c1924e5da25a7b1f",
+      "log_sha256": "420ece9fec60c2519030326c06bddf78977a7c908c83e2acb24cac1101b7591c",
+      "readback_sha256": "029316e95d01509aac4b7e6c05441f44b3c0989605cb06b3020f8164d01ffd10",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/blocks.dxf",
+      "input_sha256": "b6d4fb2b93c3ab6240ff6e1a0c4c009abf8fe3e6e03ffb4c2306102df363b4ce",
+      "log_sha256": "7e54ec8f46b6e6e8b3a2ffa8cda755f78ae872b0c7699411d2af5140e39df87e",
+      "readback_sha256": "dd11813bb4fdafa8ed116a2a50fbb28d7e1fb0285604cb96714344aa9c732599",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/blocks.dwg",
+      "input_sha256": "b49367a0cb63ef24d5797e9fa9d21e8c2b4581d918779d08f4280876ba52d8e5",
+      "log_sha256": "ed2036810c9a2cc4ee4d0948899eabd5b200a1d4b00479f6ce1509918959cd8a",
+      "readback_sha256": "5d047c53d6dffb7d1695322f087db8be4722ffaae8678cb4a88991f2c2fbe4bb",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/paper_objects.source.dxf",
+      "input_sha256": "973caeb8285a9c67ba9df99cbb4ab54eccb8b426aa9ce414bf92bf3fd3abcd5c",
+      "log_sha256": "9c099fcf24eb2ff8ac9c987624988e19378231d815c2bbd851511e9b6cb18405",
+      "readback_sha256": "d6cfa0922b2cc346839f76400b6efcd452c470e8a2129fa51d79b773ac5d9644",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/paper_objects.dxf",
+      "input_sha256": "82eae2f82b4b4a97f0cdb83df4147ef0b38dde9a585c70e5ac0c5b1b5813e6a5",
+      "log_sha256": "64b59a8f4d00b46fb082767e376fb3bc7fa6ced88c1a8f2e9acf1c20ccd786bc",
+      "readback_sha256": "30eb92c77408dad375b2d9f5d90b4ea6216ea2fd93e917d18c18cc02e9a01ad0",
+      "status": "fixture-fields-match"
+    },
+    {
+      "application_exit": 0,
+      "audit_errors": 0,
+      "audit_fixes": 0,
+      "fixture": "native/paper_objects.dwg",
+      "input_sha256": "b4c573630a7b0a085136a231ef27dfe99ba2f8d63f104c4f9927f080ba40bce9",
+      "log_sha256": "a1f9d831a43bb66fd1648befdb2483e7f5d8adefb137b6566562c019726e2612",
+      "readback_sha256": "38587fff1cfc4738609b7b556d038565b20525320b21c340fbff8f0f04a05374",
+      "status": "fixture-fields-match"
+    }
+  ],
+  "run_id": 48268895091,
+  "schema": "cad-reuse-local-application-evidence-v1",
+  "tree": "6f67a6ea58c231e924bc381b3ae7f6494107315e",
+  "unique_actual_readbacks": 12,
+  "verified_manifest_sha256": "7c4c6c5a87ccc8388a9a72944e83293852f1f0146a69ae3fea24aaee545cd5db"
+}
