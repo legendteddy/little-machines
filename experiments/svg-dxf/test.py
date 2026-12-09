@@ -40,6 +40,12 @@ def run_tests(convert):
         r=convert(svg(body));assert r=={'error':err},(body,r);print('PASS rejection',body[:55],r['error'])
     for s in [svg('<circle cx="50" cy="40" r="5"/>',width='100px'),svg('<circle cx="50" cy="40" r="5"/>',height='90mm'), '<!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]><svg>&x;</svg>', svg('<circle cx="50" cy="40" r="5"/>')[:-6],svg('<path d="M 0 0 L 1 1"/>',extra='style="display:none"'), ' '*2097153]:
         assert 'error' in convert(s);print('PASS malformed, unsafe, or ambiguous input rejection')
-    print('PASS ALL: 10 geometry cases, 19 rejection cases')
+    # Analytic oracle: the source vertices differ, while 1e9 - y rounds both
+    # mapped Y coordinates to the same double. Emitting this polyline loses a segment.
+    collapsed = svg('<polyline points="50 0 50 0.00000001"/>',
+                    width='1000000000mm', height='1000000000mm', vb='0 0 1000000000 1000000000')
+    assert convert(collapsed) == {'error':'DEGENERATE_SEGMENT'}
+    print('PASS mapped polyline collapse rejection')
+    print('PASS ALL: 10 geometry cases, 20 rejection cases')
 
 if __name__=="__main__": run_tests(convert)

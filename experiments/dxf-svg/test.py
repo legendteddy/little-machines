@@ -27,13 +27,20 @@ def fixture(path,units=4,case='valid'):
     if case=='paper':doc.layout().add_line((0,0),(10,10))
     if case=='offlayer':
         layer=doc.layers.new('HIDDEN');layer.off();m.add_line((0,0),(10,10),dxfattribs={'layer':'HIDDEN'})
+    if case=='insert':
+        block=doc.blocks.new('NESTED_PROFILE')
+        block.add_line((0,0),(20,20))
+        m.add_blockref('NESTED_PROFILE',(30,35),dxfattribs={'rotation':90,'xscale':2,'yscale':0.5})
+    if case=='spline':m.add_spline([(0,0),(10,10),(20,0)])
+    if case=='ellipse':m.add_ellipse((25,25),major_axis=(20,4),ratio=0.5)
+    if case=='tilted':m.add_circle((2,3),4,dxfattribs={'extrusion':(0,1,0)})
     doc.saveas(path)
 
 def approx(a,b,tol=1e-6):assert abs(a-b)<=tol,(a,b)
 
 with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
     root=Path(tmp)
-    browser=pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+    browser=pw.chromium.launch()
     page=browser.new_page()
     page.route('**/*',lambda route:route.abort())
     for units,scale in [(4,1),(1,25.4)]:
@@ -53,7 +60,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             a=math.radians(350+290*f)
             approx(x,300+50*math.cos(a),.15);approx(y,-(200+50*math.sin(a)),.15)
         print('PASS scale and geometry',units,actual['lengths'])
-    for case,err in [('text','UNSUPPORTED_ENTITY:TEXT'),('width','POLYLINE_WIDTH_OR_ELEVATION'),('3d','NONPLANAR_ENTITY'),('hidden','LAYER_VISIBILITY_UNSUPPORTED'),('paper','PAPER_SPACE'),('offlayer','LAYER_VISIBILITY_UNSUPPORTED')]:
+    for case,err in [('text','UNSUPPORTED_ENTITY:TEXT'),('width','POLYLINE_WIDTH_OR_ELEVATION'),('3d','NONPLANAR_ENTITY'),('hidden','LAYER_VISIBILITY_UNSUPPORTED'),('paper','PAPER_SPACE'),('offlayer','LAYER_VISIBILITY_UNSUPPORTED'),('insert','UNSUPPORTED_ENTITY:INSERT'),('spline','UNSUPPORTED_ENTITY:SPLINE'),('ellipse','UNSUPPORTED_ENTITY:ELLIPSE'),('tilted','NONPLANAR_ENTITY')]:
         path=root/'negative.dxf';fixture(path,case=case);assert convert(path)=={'error':err},(case,convert(path));print('PASS rejection',case)
     path=root/'negative.dxf';fixture(path,units=0);assert convert(path)=={'error':'UNITS_UNSUPPORTED'}
     path.write_bytes(b'0\nSECTION\n2\nENTITIES\n');assert 'error' in convert(path)

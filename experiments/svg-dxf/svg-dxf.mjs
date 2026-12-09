@@ -62,8 +62,9 @@ export function svgToDxf(input){
   const contained=(x,y,r)=>{map([x-r,y-r]);map([x+r,y+r]);};
   function poly(pts,closed){
     if(pts.length<2||pts.length>10000)fail('VERTEX_LIMIT');
+    const mapped=pts.map(p=>[...map(p),p[2]??0]);
     for(let j=0;j<(closed?pts.length:pts.length-1);j++){
-      const p=pts[j],q=pts[(j+1)%pts.length];if(eq(p,q))fail('DEGENERATE_SEGMENT');
+      const p=pts[j],q=pts[(j+1)%pts.length];if(eq(p,q)||eq(mapped[j],mapped[(j+1)%pts.length]))fail('DEGENERATE_SEGMENT');
       if(p[2]){const dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy),b=-p[2]; // source SVG coordinates
         const theta=4*Math.atan(b),offset=len*(1/b-b)/4,cx=(p[0]+q[0])/2-dy/len*offset,cy=(p[1]+q[1])/2+dx/len*offset,r=len*(Math.abs(b)+1/Math.abs(b))/4;
         if(![cx,cy,r].every(n=>Number.isFinite(n)&&Math.abs(n)<=MAX))fail('ARC_LIMIT');
@@ -71,7 +72,7 @@ export function svgToDxf(input){
         for(const a of [0,Math.PI/2,Math.PI,3*Math.PI/2])if(mod(theta>0?a-start:start-a)<=Math.abs(theta))map([cx+r*Math.cos(a),cy+r*Math.sin(a)]);
       }
     }
-    entities.push({type:'LWPOLYLINE',pts:pts.map(p=>[...map(p),p[2]??0]),closed});
+    entities.push({type:'LWPOLYLINE',pts:mapped,closed});
   }
   for(const tag of tags){
     if(tag.close){if(stack.at(-1)?.name!==tag.name)fail('TAG_MISMATCH');stack.pop();continue;}
@@ -79,7 +80,7 @@ export function svgToDxf(input){
     const {name,a}=tag, parent=stack.at(-1).style;
     if(name==='g'){allowed(a,presentation);const st=style(a,parent);if(!tag.empty)stack.push({name,style:st});continue;}
     if(!tag.empty)fail('EMPTY_SHAPE_REQUIRED');style(a,parent);
-    if(name==='circle'){allowed(a,['cx','cy','r',...presentation]);const x=num(a.cx),y=num(a.cy),r=num(a.r);if(r<=0)fail('CIRCLE_RADIUS');contained(x,y,r);entities.push({type:'CIRCLE',p:map([x,y]),r:r*scale});}
+    if(name==='circle'){allowed(a,['cx','cy','r',...presentation]);const x=num(a.cx),y=num(a.cy),r=num(a.r);if(r<=0)fail('CIRCLE_RADIUS');contained(x,y,r);const radius=r*scale;if(!Number.isFinite(radius)||radius<=0)fail('CIRCLE_RADIUS');entities.push({type:'CIRCLE',p:map([x,y]),r:radius});}
     else if(name==='line'){allowed(a,['x1','y1','x2','y2',...presentation]);const p=map([num(a.x1),num(a.y1)]),q=map([num(a.x2),num(a.y2)]);if(eq(p,q))fail('DEGENERATE_SEGMENT');entities.push({type:'LINE',p,q});}
     else if(name==='rect'){allowed(a,['x','y','width','height',...presentation]);const x=num(a.x),y=num(a.y),a1=num(a.width),b1=num(a.height);if(a1<=0||b1<=0)fail('RECT_SIZE');poly([[x,y,0],[x+a1,y,0],[x+a1,y+b1,0],[x,y+b1,0]],true);}
     else if(name==='polygon'||name==='polyline'){allowed(a,['points',...presentation]);const v=list(a.points);if(v.length%2)fail('POINTS');const p=[];for(let i=0;i<v.length;i+=2)p.push([v[i],v[i+1],0]);poly(p,name==='polygon');}

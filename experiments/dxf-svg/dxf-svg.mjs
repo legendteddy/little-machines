@@ -23,8 +23,8 @@ function records(pairs) {
   }
   return result;
 }
-export function dxfToSvg(input) {
-  if (!(input instanceof Uint8Array) || !input.length || input.length > LIMIT) fail('INPUT_SIZE');
+export function dxfToSvg(input, {readback = false} = {}) {
+  if (!(input instanceof Uint8Array) || !input.length || input.length > (readback ? 4 * LIMIT : LIMIT)) fail('INPUT_SIZE');
   if (input.some(b => b === 0 || b > 127)) fail('ASCII_ONLY');
   const lines = new TextDecoder().decode(input).split(/\r?\n/);
   if (lines.at(-1) === '') lines.pop();
