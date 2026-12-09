@@ -3,6 +3,9 @@
 import argparse
 import time
 import base64
+import hashlib
+from urllib.request import Request,urlopen
+from urllib.error import HTTPError
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -16,7 +19,7 @@ HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parent/"cad-reuse"))
 from lab_server import CSP
 
-def main(root, screenshots=None, axe_path=None):
+def main(root, screenshots=None, axe_path=None, live_url=None):
     requests=[]
     errors=[]
     tamper_asset=False
@@ -30,10 +33,34 @@ def main(root, screenshots=None, axe_path=None):
             key,value=line.strip().split(": ",1)
             assert key not in current
             current[key]=value
-    expected_paths={"/","/converter/"}|{"/"+p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="_headers"}
+    expected_paths={"/","/converter/"}|({"/licenses/"} if (root/"licenses/index.html").is_file() else set())|{"/"+p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="_headers"}
     assert set(rules)==expected_paths
     for path,headers in rules.items():
         assert headers=={"Content-Security-Policy":CSP.replace("connect-src 'none'","connect-src 'self'") if path=="/cad-reuse/asset-loader.worker.mjs" else CSP,"X-Content-Type-Options":"nosniff"},path
+    if live_url:
+        # Verify exact served bytes and response policies against the locally tested candidate.
+        assert live_url=="https://little-machines-651.pages.dev",live_url
+        for path,headers in rules.items():
+            canonical=path[:-10] if path.endswith("/index.html") else (path[:-5] if path=="/404.html" else path)
+            rel=path.lstrip("/")
+            if path.endswith("/"):rel+="index.html"
+            target=root/rel
+            if path.endswith("/index.html") or path=="/404.html":continue # canonical routes checked separately
+            req=Request(live_url+canonical,headers={"Accept-Encoding":"identity","Cache-Control":"no-cache"})
+            with urlopen(req,timeout=30) as res:
+                assert res.status==200 and res.geturl()==live_url+canonical,(path,res.status,res.geturl())
+                for key,value in headers.items():assert res.headers.get(key)==value,(path,key,res.headers.get(key))
+                if target.suffix in (".wasm",".mjs",".js",".css",".html"):
+                    allowed={".wasm":("application/wasm",),".mjs":("text/javascript","application/javascript"),".js":("text/javascript","application/javascript"),".css":("text/css",),".html":("text/html",)}[target.suffix]
+                    assert res.headers.get_content_type() in allowed,(path,res.headers.get_content_type())
+                data=res.read(target.stat().st_size+1)
+                assert hashlib.sha256(data).digest()==hashlib.sha256(target.read_bytes()).digest(),path
+                print("LIVE ASSET "+path+" "+str(len(data))+" "+hashlib.sha256(data).hexdigest(),flush=True)
+        # Prevent an SPA fallback from delivering HTML in place of missing executable assets.
+        try:
+            with urlopen(live_url+"/cad-reuse/dist/missing-lm-test.wasm",timeout=15) as res:
+                raise AssertionError(("missing asset unexpectedly served",res.status))
+        except HTTPError as e:assert e.code==404,e.code
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             path=urlsplit(self.path).path
@@ -43,7 +70,7 @@ def main(root, screenshots=None, axe_path=None):
             target=(root/rel).resolve()
             if not target.is_relative_to(root) or not target.is_file() or target.name=="_headers":
                 self.send_error(404);return
-            mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm"}.get(target.suffix)
+            mime={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".wasm":"application/wasm",".txt":"text/plain",".json":"application/json",".zip":"application/zip"}.get(target.suffix)
             if not mime:self.send_error(404);return
             self.send_response(200)
             self.send_header("Content-Type",mime)
@@ -55,17 +82,26 @@ def main(root, screenshots=None, axe_path=None):
             self.end_headers()
             self.wfile.write(raw)
         def log_message(self,*args):pass
-    server=ThreadingHTTPServer(("127.0.0.1",0),Handler)
-    Thread(target=server.serve_forever,daemon=True).start()
+    server=None if live_url else ThreadingHTTPServer(("127.0.0.1",0),Handler)
+    if server:Thread(target=server.serve_forever,daemon=True).start()
     try:
         with sync_playwright() as p,TemporaryDirectory() as temp:
             browser=p.chromium.launch()
             ctx=browser.new_context(accept_downloads=True,service_workers="block",viewport={"width":1280,"height":900})
-            origin=f"http://127.0.0.1:{server.server_port}"
+            origin=live_url or f"http://127.0.0.1:{server.server_port}"
             blocked=[]
             def route(r):
                 req=r.request
-                if (req.url.startswith(origin+"/") and req.method=="GET" and not req.post_data) or req.url.startswith("blob:"+origin+"/"):r.continue_()
+                if req.url.startswith(origin+"/") and req.method=="GET" and not req.post_data:
+                    if live_url:
+                        requests.append(urlsplit(req.url).path)
+                        if tamper_asset and urlsplit(req.url).path=="/cad-reuse/dist/craft_bg.wasm":
+                            res=r.fetch()
+                            raw=res.body()
+                            r.fulfill(response=res,body=bytes([raw[0]^1])+raw[1:])
+                            return
+                    r.continue_()
+                elif req.url.startswith("blob:"+origin+"/"):r.continue_()
                 else:blocked.append(req.url);r.abort()
             ctx.route("**/*",route)
             page=ctx.new_page()
@@ -185,10 +221,12 @@ def main(root, screenshots=None, axe_path=None):
     except Exception:
         print(json.dumps({"requests":requests,"page_errors":errors}),flush=True)
         raise
-    finally:server.shutdown();server.server_close()
+    finally:
+        if server:server.shutdown();server.server_close()
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("site",type=Path)
     p.add_argument("--screenshots",type=Path)
     p.add_argument("--axe",type=Path)
-    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.axe)
+    p.add_argument("--live-url")
+    a=p.parse_args();main(a.site.resolve(),a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None)
