@@ -58,7 +58,7 @@ def additional_live_downloads(page, origin, directory, fixture):
         page.get_by_label("Choose laboratory targets manually").check()
         page.locator(".target").select_option(route)
         page.locator("#convert").click()
-        expect(page.locator("#result").or_(page.locator("#failure-report"))).to_be_visible(timeout=20000)
+        expect(page.locator("#result:not([hidden]), #failure-report:not([hidden])")).to_be_visible(timeout=20000)
         if page.locator("#failure-report").is_visible():
             with page.expect_download() as failure:
                 page.locator("#failure-report").click()
