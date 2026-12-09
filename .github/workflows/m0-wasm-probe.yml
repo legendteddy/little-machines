@@ -41,7 +41,7 @@ jobs:
         run: .venv/bin/python validate_line.py converted.dxf
       - name: Install pinned browser test runner
         run: |
-          npm install --no-save --ignore-scripts --no-audit --no-fund @mlightcad/libredwg-web@0.9.10 playwright@1.51.1
+          npm install --no-save --ignore-scripts --no-audit --no-fund @mlightcad/libredwg-web@0.9.10 playwright@1.57.0
           ./node_modules/.bin/playwright install chromium
       - name: Run loopback browser worker probe
         run: timeout 100s node browser-probe.mjs

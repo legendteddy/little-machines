@@ -25,7 +25,7 @@ jobs:
           command -v libtoolize
           python3 -m venv .venv
           .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.51.1
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
           ./node_modules/.bin/playwright install chromium
       - name: Compile narrow C interface with dynamic execution disabled
         run: timeout 540s bash build.sh
