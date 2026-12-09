@@ -1,0 +1,65 @@
+name: M0 independent CAD decoder
+on:
+  push:
+    branches: ['lab/m0-wasm-probe']
+    paths:
+      - '.github/workflows/m0-independent-cad.yml'
+      - 'experiments/independent-cad/**'
+permissions:
+  contents: read
+jobs:
+  independent:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: experiments/independent-cad
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build pinned independent decoder
+        run: |
+          cmake --version
+          c++ --version
+          git init -q upstream
+          git -C upstream remote add origin https://github.com/LibreCAD/libdxfrw.git
+          git -C upstream fetch --depth=1 origin d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          cmake -S upstream -B build -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
+          timeout 420s cmake --build build -j2
+          test -x build/dwg2dxf/dwg2dxf
+      - name: Independent fixture comparison
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          base=https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data
+          curl -fsSL --max-time 30 "$base/2000/Line.dwg" -o line.dwg
+          test "$(git hash-object line.dwg)" = 72d554dad8d64089e37355bba2d1f63575ac7c52
+          if timeout 45s build/dwg2dxf/dwg2dxf line.dwg -o line.dxf; then
+            .venv/bin/python ../cad/validate_line.py line.dxf || echo 'LINE INDEPENDENT VALIDATION FAILED'
+          else
+            echo 'LINE INDEPENDENT CONVERSION FAILED'
+          fi
+          curl -fsSL --max-time 30 "$base/example_2000.dwg" -o example_2000.dwg
+          curl -fsSL --max-time 30 "$base/example_2000.dxf" -o example_2000.dxf
+          test "$(git hash-object example_2000.dwg)" = 81d301de34b1d155edbfc8806c15eca4ac53c354
+          test "$(git hash-object example_2000.dxf)" = 70a2c625227cae86ab28254f0754538a7259cb16
+          curl -fsSL --max-time 30 "$base/example_2013.dwg" -o example_2013.dwg
+          curl -fsSL --max-time 30 "$base/example_2013.dxf" -o example_2013.dxf
+          test "$(git hash-object example_2013.dwg)" = c59dee0d9551502508d03dcd7026a4d1e9ea520f
+          test "$(git hash-object example_2013.dxf)" = e8c0f7254b02c3e036d6ceacbbbfaa60b9d06563
+          curl -fsSL --max-time 30 "$base/example_2018.dwg" -o example_2018.dwg
+          curl -fsSL --max-time 30 "$base/example_2018.dxf" -o example_2018.dxf
+          test "$(git hash-object example_2018.dwg)" = 8950658a3a8a03ab6e9d0f9ea84f525f17e01c35
+          test "$(git hash-object example_2018.dxf)" = 589fbe42143b6d3e6796c9fc389c521f5d346ad2
+          for version in 2000 2013 2018; do
+            echo "INDEPENDENT PAIR: $version"
+            if timeout 45s build/dwg2dxf/dwg2dxf "example_$version.dwg" -o "converted_$version.dxf"; then
+              .venv/bin/python ../cad/compare_paired.py "example_$version.dxf" "converted_$version.dxf" || echo "COMPARISON FAILED: $version"
+              .venv/bin/python ../cad/diagnose_paired.py "example_$version.dxf" "converted_$version.dxf" "diagnostic_repaired_$version.dxf" || echo "DIAGNOSIS FAILED: $version"
+            else
+              echo "ENGINE FAILED: $version"
+            fi
+          done
