@@ -37,6 +37,8 @@ jobs:
           mkdir /tmp/bindgen
           tar -xzf /tmp/bindgen.tar.gz -C /tmp/bindgen --strip-components=1
           python3 experiments/cad-reuse/build-assets.py --bindgen /tmp/bindgen/wasm-bindgen --engine both
+      - name: Exact locked dependency licence inventory
+        run: python3 experiments/product-preview/license-audit.py
       - name: Existing hybrid and planar browser regressions
         run: |
           set -euo pipefail
