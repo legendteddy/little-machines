@@ -1,0 +1,851 @@
+[
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MPL-2.0",
+    "license_file": null,
+    "name": "acadrust",
+    "notices": [
+      "LICENSE",
+      "THIRD_PARTY_NOTICES.md"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.6.9"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "0BSD OR MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "adler2",
+    "notices": [
+      "LICENSE-0BSD",
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.0.1"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "anyhow",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.105"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "arrayvec",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.7.9"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "Apache-2.0 OR MIT",
+    "license_file": null,
+    "name": "autocfg",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.5.1"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "bitflags",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.13.2"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "bumpalo",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "3.20.4"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Unlicense OR MIT",
+    "license_file": null,
+    "name": "byteorder",
+    "notices": [
+      "COPYING",
+      "LICENSE-MIT",
+      "UNLICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.5.1"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "cfg-if",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.5"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "craft-codepage",
+    "notices": [],
+    "source": "git+https://github.com/storytold/craft-libs.git?rev=dac0a27ac63fc7e77d78a94a0485466e6c3771a3#dac0a27ac63fc7e77d78a94a0485466e6c3771a3",
+    "version": "0.1.0",
+    "workspace_notices": [
+      "ATTRIBUTION.md",
+      "LICENSE-APACHE",
+      "LICENSE-MIT",
+      "NOTICE"
+    ]
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "craft-dxf",
+    "notices": [],
+    "source": "git+https://github.com/storytold/craft-libs.git?rev=dac0a27ac63fc7e77d78a94a0485466e6c3771a3#dac0a27ac63fc7e77d78a94a0485466e6c3771a3",
+    "version": "0.1.0",
+    "workspace_notices": [
+      "ATTRIBUTION.md",
+      "LICENSE-APACHE",
+      "LICENSE-MIT",
+      "NOTICE"
+    ]
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "crc32fast",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.5.6"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "(Apache-2.0 OR MIT) AND BSD-3-Clause",
+    "license_file": null,
+    "name": "encoding_rs",
+    "notices": [
+      "COPYRIGHT",
+      "LICENSE-APACHE",
+      "LICENSE-MIT",
+      "LICENSE-WHATWG"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.8.44"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Apache-2.0 OR MIT",
+    "license_file": null,
+    "name": "equivalent",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.3"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "euclid",
+    "notices": [
+      "COPYRIGHT",
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.22.14"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "flate2",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.1.11"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Zlib",
+    "license_file": null,
+    "name": "foldhash",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.0"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "futures-core",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.3.34"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "futures-task",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.3.34"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "futures-util",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.3.34"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "hashbrown",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.17.2"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Apache-2.0 OR MIT",
+    "license_file": null,
+    "name": "indexmap",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.14.2"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "itoa",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.19"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "js-sys",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.3.107"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "Apache-2.0 OR MIT",
+    "license_file": null,
+    "name": "kurbo",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.13.1"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "log",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.4.35"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Unlicense OR MIT",
+    "license_file": null,
+    "name": "memchr",
+    "notices": [
+      "COPYING",
+      "LICENSE-MIT",
+      "UNLICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.8.4"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT/Apache-2.0",
+    "license_file": null,
+    "name": "minimal-lexical",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT",
+      "LICENSE.md"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.1"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Zlib OR Apache-2.0",
+    "license_file": null,
+    "name": "miniz_oxide",
+    "notices": [
+      "LICENSE",
+      "LICENSE-APACHE.md",
+      "LICENSE-MIT.md",
+      "LICENSE-ZLIB.md"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.9.1"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "Apache-2.0 OR MIT",
+    "license_file": null,
+    "name": "multiversion_no_op",
+    "notices": [
+      "COPYRIGHT",
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.0"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT",
+    "license_file": null,
+    "name": "nom",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "7.1.3"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "num-traits",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.19"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT",
+    "license_file": null,
+    "name": "oem_cp",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.1.2"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "once_cell",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.21.4"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT",
+    "license_file": null,
+    "name": "phf",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.11.3"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT",
+    "license_file": null,
+    "name": "phf_shared",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.11.3"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Apache-2.0 OR MIT",
+    "license_file": null,
+    "name": "pin-project-lite",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.19"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "polycool",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.4.0"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "proc-macro2",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.107"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "quote",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.47"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "rustversion",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.23"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Apache-2.0 OR BSL-1.0",
+    "license_file": null,
+    "name": "ryu",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-BOOST"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.23"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "scopeguard",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.2.0"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT",
+    "license_file": null,
+    "name": "simd-adler32",
+    "notices": [
+      "LICENSE.md"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.3.10"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "siphasher",
+    "notices": [
+      "COPYING",
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.4"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT",
+    "license_file": null,
+    "name": "slab",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.4.12"
+  },
+  {
+    "engines": [
+      "craft"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "smallvec",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.16.6"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "syn",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "3.0.10"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "thiserror",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.0.21"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "thiserror-impl",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "2.0.21"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+    "license_file": null,
+    "name": "unicode-ident",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT",
+      "LICENSE-UNICODE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.0.27"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "wasm-bindgen",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.130"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "wasm-bindgen-macro",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.130"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "wasm-bindgen-macro-support",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.130"
+  },
+  {
+    "engines": [
+      "craft",
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "wasm-bindgen-shared",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.2.130"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "web-time",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "1.1.0"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "whichever",
+    "notices": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.7.3"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "MIT OR Apache-2.0",
+    "license_file": null,
+    "name": "whichever-macros",
+    "notices": [],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.7.3"
+  },
+  {
+    "engines": [
+      "acadrust"
+    ],
+    "license": "Zlib",
+    "license_file": null,
+    "name": "zlib-rs",
+    "notices": [
+      "LICENSE"
+    ],
+    "source": "registry+https://github.com/rust-lang/crates.io-index",
+    "version": "0.6.9"
+  }
+]
