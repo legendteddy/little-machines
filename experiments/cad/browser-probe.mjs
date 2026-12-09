@@ -17,7 +17,10 @@ const denied = [];
 const csp = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'";
 const server = createServer(async (req,res) => {
   requests.push({method:req.method,url:req.url});
-  res.setHeader('Content-Security-Policy',csp);
+  // Lab-only diagnostic: the published Embind glue needs dynamic JS evaluation.
+  // Keep the page strict; only the disposable worker response permits eval.
+  const workerLabCsp = csp.replace("'wasm-unsafe-eval'", "'wasm-unsafe-eval' 'unsafe-eval'");
+  res.setHeader('Content-Security-Policy',req.url === '/worker.mjs' ? workerLabCsp : csp);
   res.setHeader('Cache-Control','no-store');
   if (req.method !== 'GET') { denied.push('method'); res.writeHead(405).end(); return; }
   if (req.url === '/') {
