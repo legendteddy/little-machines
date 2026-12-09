@@ -1,0 +1,90 @@
+name: CAD reuse evaluation (isolated)
+on:
+  push:
+    branches: ['agents/cad-reuse-evaluation']
+    paths: ['experiments/cad-reuse/**', '.github/workflows/cad-reuse-evaluation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: cad-native-serial
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_NET_RETRY: '0'
+      CARGO_HTTP_TIMEOUT: '30'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Setup and hash-check existing reference inputs
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.100.0 --profile minimal --target wasm32-unknown-unknown
+          rustup run 1.100.0 rustc --version
+          python3 -m venv /tmp/reuse-venv
+          /tmp/reuse-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4
+          bash experiments/qa/ci-q06/fetch-trace-inputs.sh
+          base=https://raw.githubusercontent.com/mlightcad/libredwg-web/014fa3d19e0f0728400d27820d2322d057322050/test/test-data
+          input=experiments/hardened-cad/qa-q02/local
+          for item in example_2000:70a2c625227cae86ab28254f0754538a7259cb16 example_2013:e8c0f7254b02c3e036d6ceacbbbfaa60b9d06563 example_2018:589fbe42143b6d3e6796c9fc389c521f5d346ad2; do
+            name=${item%:*}; hash=${item#*:}
+            curl -fsSL --max-time 30 "$base/$name.dxf" -o "$input/$name.dxf"
+            test "$(git hash-object --no-filters "$input/$name.dxf")" = "$hash"
+            sha256sum "$input/$name.dxf"
+          done
+      - name: acadrust 0.6.9 locked native build
+        id: acad
+        working-directory: experiments/cad-reuse/acadrust
+        run: |
+          timeout 360s cargo +1.100.0 build --release --locked
+          sha256sum target/release/lm-acadrust-probe
+          wc -c target/release/lm-acadrust-probe
+      - name: Build existing pinned independent DWG decoder
+        id: oracle
+        if: ${{ !cancelled() && steps.acad.outcome == 'success' }}
+        run: |
+          git init -q /tmp/libdxfrw
+          git -C /tmp/libdxfrw remote add origin https://github.com/LibreCAD/libdxfrw.git
+          git -C /tmp/libdxfrw fetch --depth=1 origin d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          git -C /tmp/libdxfrw checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/libdxfrw rev-parse HEAD)" = d68fb1ed937ad2a74a54f6208277ec10a1b031b0
+          cmake -S /tmp/libdxfrw -B /tmp/decoder -DCMAKE_BUILD_TYPE=Release -DLIBDXFRW_BUILD_DOC=OFF -DLIBDXFRW_BUILD_TESTS=OFF -DLIBDXFRW_BUILD_DWG2DXF=ON
+          timeout 300s cmake --build /tmp/decoder -j2
+      - name: acadrust native actual conversion and independent validation
+        if: ${{ !cancelled() && steps.acad.outcome == 'success' }}
+        run: |
+          decoder=$(find /tmp/decoder -type f -name dwg2dxf -executable -print -quit 2>/dev/null || true)
+          timeout 240s /tmp/reuse-venv/bin/python experiments/cad-reuse/evaluate.py acadrust experiments/cad-reuse/acadrust/target/release/lm-acadrust-probe experiments/hardened-cad/qa-q02/local /tmp/acad-out ${decoder:+"$decoder"}
+      - name: acadrust actual browser-target WASM build
+        if: ${{ !cancelled() }}
+        working-directory: experiments/cad-reuse/acadrust
+        run: |
+          timeout 300s cargo +1.100.0 build --target wasm32-unknown-unknown --release --lib --locked
+          sha256sum target/wasm32-unknown-unknown/release/lm_acadrust_probe.wasm
+          wc -c target/wasm32-unknown-unknown/release/lm_acadrust_probe.wasm
+      - name: Pinned craft-dxf workspace build and test
+        id: craft
+        if: ${{ !cancelled() }}
+        run: |
+          git init -q /tmp/craft-libs
+          git -C /tmp/craft-libs remote add origin https://github.com/storytold/craft-libs.git
+          timeout 120s git -C /tmp/craft-libs fetch --depth=1 origin dac0a27ac63fc7e77d78a94a0485466e6c3771a3
+          git -C /tmp/craft-libs checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/craft-libs rev-parse HEAD)" = dac0a27ac63fc7e77d78a94a0485466e6c3771a3
+          mkdir -p /tmp/craft-libs/crates/dxf/examples
+          cp experiments/cad-reuse/craft_probe.rs /tmp/craft-libs/crates/dxf/examples/lm_probe.rs
+          cd /tmp/craft-libs
+          timeout 300s cargo +1.100.0 build --locked --release -p craft-dxf --example lm_probe
+          sha256sum target/release/examples/lm_probe
+          wc -c target/release/examples/lm_probe
+      - name: craft-dxf actual read/write and independent validation
+        if: ${{ !cancelled() && steps.craft.outcome == 'success' }}
+        run: timeout 180s /tmp/reuse-venv/bin/python experiments/cad-reuse/evaluate.py craft /tmp/craft-libs/target/release/examples/lm_probe experiments/hardened-cad/qa-q02/local /tmp/craft-out
+      - name: craft-dxf browser-target compile check
+        if: ${{ !cancelled() && steps.craft.outcome == 'success' }}
+        working-directory: /tmp/craft-libs
+        run: timeout 240s cargo +1.100.0 build --locked --release --target wasm32-unknown-unknown -p craft-dxf --lib
