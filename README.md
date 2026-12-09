@@ -1,26 +1,10 @@
-# Little Machines
+# Little Machines — coordination and review
 
-A collection of carefully engineered, specialised software for real-world work.
+Current implementation: [CAD qualification Lab](https://github.com/legendteddy/little-machines/tree/lab/cad-qualification). M0 is active; no public release. This branch is not an implementation baseline.
 
-Small software. Serious work.
+- [Live task and ownership register](docs/MULTI-AGENT-REGISTER.md): current assignments, verified commits, dependencies and blockers.
+- [Current implementation documentation](https://github.com/legendteddy/little-machines/blob/lab/cad-qualification/README.md): canonical product charter, architecture, roadmap, risk register and evidence index.
+- [Independent CAD foundation review](docs/CAD-FOUNDATION-REVIEW.md): historical findings at the documented baseline.
+- [Product discovery backlog](docs/PRODUCT-DISCOVERY.md): optional research reference; no new app authorisation.
 
-**Status:** Planning and technical feasibility. No conversion engine or public application is released yet.
-
-The first application is a professional file converter, with CAD interchange as its initial feasibility target. Other applications must earn their place by solving a specific problem exceptionally well.
-
-## Project documents
-
-- [Project charter and requirements](docs/PROJECT.md) — authoritative product baseline.
-- [Architecture and agent integration](docs/ARCHITECTURE.md) — approved boundaries and provisional technology choices.
-- [Milestones and acceptance gates](docs/ROADMAP.md) — current work and verification criteria.
-- [Feasibility and risk register](docs/FEASIBILITY.md) — evidence, candidates and unresolved issues.
-- [Agent instructions](AGENTS.md) — contribution and execution rules.
-- [Capability manifest](capabilities.json) — current availability, not a marketing list.
-
-The website will process files on-device, without mandatory accounts, file uploads or dedicated processing servers. No video conversion. No PWA/offline workspace requirement. Optional opt-in technical telemetry is planned, not active; no file contents, filenames or personal tracking.
-
-Little Machines is a provisional brand. Application names, logos and design tokens must be separable from processing logic.
-
-## Licence
-
-See [LICENSE](LICENSE). Third-party software, models and assets must undergo individual licence review before redistribution. No proprietary customer files belong in this public repository.
+Read only relevant evidence. Do not store agent dispatch prompts here. GPL-3.0.
