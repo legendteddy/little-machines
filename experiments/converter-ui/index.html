@@ -35,7 +35,7 @@
         <p class="note" id="intake-note" role="status"></p>
         <ul id="jobs" aria-label="Conversion queue"></ul>
         <div class="actions">
-          <button id="convert" class="primary" disabled>Convert ready files</button>
+          <button id="convert" class="primary" disabled>Process ready files</button>
           <button id="cancel" disabled>Cancel queue</button>
         </div>
         <p id="status" role="status" aria-live="polite">Choose a source file.</p>
@@ -49,9 +49,10 @@
           <p id="format"></p>
           <p id="scope" class="note"></p>
           <p id="loss" class="loss" hidden></p>
+          <a id="failure-report" download="failure-record.json" hidden>Download failure record</a>
           <div id="result" hidden>
             <p id="result-summary"></p>
-            <div class="drawing"><img id="preview" alt="Generated centreline drawing preview"></div>
+            <div id="drawing" class="drawing"><img id="preview" alt="Generated centreline drawing preview"></div>
             <p id="bounds" class="note"></p>
             <p class="note" id="checks"></p>
             <ul id="warnings"></ul>

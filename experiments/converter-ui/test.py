@@ -18,6 +18,8 @@ PATHS = {
     '/app.mjs': ('converter-ui/app.mjs', 'text/javascript'),
     '/operations.mjs': ('converter-ui/operations.mjs', 'text/javascript'),
     '/svg-output.mjs': ('converter-ui/svg-output.mjs', 'text/javascript'),
+    '/dxf-inspect.mjs': ('converter-ui/dxf-inspect.mjs', 'text/javascript'),
+    '/qa-q03/build-identity.mjs': ('converter-ui/qa-q03/build-identity.mjs', 'text/javascript'),
     '/worker.mjs': ('converter-ui/worker.mjs', 'text/javascript'),
     '/dxf-svg/dxf-svg.mjs': ('dxf-svg/dxf-svg.mjs', 'text/javascript'),
     '/svg-dxf/svg-dxf.mjs': ('svg-dxf/svg-dxf.mjs', 'text/javascript'),
@@ -87,10 +89,19 @@ def test(page, directory):
     svg = download('#download', 'out.svg')
     report = json.loads(download('#report', 'report.json'))
     assert b'<circle cx="25" cy="-30" r="5"/>' in svg
+    assert report['schemaVersion'] == 3 and report['operationSchemaVersion'] == 2
     assert report['validation']['status'] == 'unverified'
     assert len(report['validation']['checks']) == 1 and report['loss'] == 'lossy'
     assert report['input']['sha256'] == hashlib.sha256(dxf).hexdigest()
     assert report['output']['sha256'] == hashlib.sha256(svg).hexdigest()
+    choose(0, 'dxf-inspect')
+    page.locator('#convert').click()
+    expect(page.locator('#result')).to_be_visible()
+    expect(page.locator('#drawing')).to_be_hidden()
+    expect(page.locator('#bounds')).to_contain_text('CIRCLE: 1')
+    inspected = json.loads(download('#download', 'inspect.json'))
+    assert inspected['version'] == doc.dxfversion and inspected['units'] == 'mm'
+    assert inspected['entityCounts'] == {'CIRCLE': 1} and inspected['status'] == 'unverified'
     page.locator('#source').set_input_files(upload('replacement.dwg', b'AC1015'))
     expect(row(0)).to_contain_text('DWG detected')
     expect(page.locator('#result')).to_be_hidden()
@@ -127,6 +138,9 @@ def test(page, directory):
     row(0).get_by_role('button', name='unsafe.svg', exact=True).click()
     expect(page.locator('#result')).to_be_hidden()
     assert page.locator('#download').get_attribute('href') is None
+    failed = json.loads(download('#failure-report', 'failure.json'))
+    assert failed['schemaVersion'] == 3
+    assert failed['outcome'] == 'failure' and failed['output'] is None and failed['error']['code'] == 'UNSUPPORTED_ATTRIBUTE', failed
     row(2).get_by_role('button', name='second.dat', exact=True).click()
     expect(page.locator('#bounds')).to_contain_text('1 entity')
     expect(page.locator('#preview')).to_be_visible()
@@ -194,13 +208,56 @@ def test_timeout(context, origin, dxf):
     expect(page.locator('#status')).to_contain_text('timed out')
     assert page.evaluate('() => window.terminated') == 1
     expect(page.locator('#result')).to_be_hidden()
+    expect(page.locator('#failure-report')).to_be_visible()
+    assert page.locator('#download').get_attribute('href') is None
     # Restore full timeout for the recovery job.
     page.evaluate("() => { window.fastTimeout = false; }")
     page.get_by_role('button', name='Retry timeout.dxf').click()
     expect(page.locator('#result')).to_be_visible()
+    expect(page.locator('#failure-report')).to_be_hidden()
     page.close()
     print('PASS simulated worker stall, timeout termination and fresh-worker retry')
 
+
+
+def test_inflight_cancel(context, origin, dxf):
+    page = context.new_page()
+    page.add_init_script("""(() => {
+        const send=Worker.prototype.postMessage;
+        const stop=Worker.prototype.terminate;
+        let first=true;
+        Worker.prototype.postMessage=function(...args){
+            if(!first)return send.apply(this,args);
+            first=false;
+            window.oldWorkerHandler=this.onmessage;
+            document.documentElement.dataset.sent='yes';
+            // Simulated stall at attempted dispatch; no claim of mid-parser interruption.
+        };
+        Worker.prototype.terminate=function(){
+            window.terminated=(window.terminated||0)+1;stop.call(this);
+        };
+    })();""")
+    page.goto(origin)
+    page.locator('#source').set_input_files(upload('cancel.dxf',dxf))
+    page.get_by_label('Choose laboratory targets manually').check()
+    page.get_by_role('combobox').select_option('dxf-svg')
+    page.locator('#convert').click()
+    expect(page.locator('html')).to_have_attribute('data-sent','yes')
+    page.locator('#cancel').click()
+    assert page.evaluate('() => window.terminated')==1
+    expect(page.locator('#failure-report')).to_be_visible()
+    expect(page.locator('#result')).to_be_hidden()
+    assert page.locator('#download').get_attribute('href') is None
+    page.get_by_role('button',name='Retry cancel.dxf').click()
+    expect(page.locator('#result')).to_be_visible()
+    href=page.locator('#download').get_attribute('href')
+    # A stale callback from the cancelled worker must not overwrite a fresh result.
+    page.evaluate("() => window.oldWorkerHandler({data:{result:{}}})")
+    expect(page.locator('#result')).to_be_visible()
+    expect(page.locator('#failure-report')).to_be_hidden()
+    expect(page.locator('#download')).to_have_attribute('href',href)
+    page.close()
+    print('PASS worker cancellation at simulated dispatch stall, termination, stale callback rejection and retry')
 
 def main(selection):
     server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -234,6 +291,7 @@ def main(selection):
             directory = Path(temp)
             test(page, directory)
             test_timeout(context, origin, (directory / 'fixture.dxf').read_bytes())
+            test_inflight_cancel(context, origin, (directory / 'fixture.dxf').read_bytes())
             assert not external and not unexpected and not errors, (external, unexpected, errors)
             assert all(path in PATHS or path == '/favicon.ico' for path in server.requests), server.requests
             print('PASS restricted network and worker assets', selection, browser.version)
