@@ -2,6 +2,7 @@ name: Product preview (isolated)
 on:
   push:
     branches: ['agents/product-preview']
+    paths-ignore: ['experiments/product-preview/deploy-request.json']
 permissions:
   contents: read
 concurrency:
@@ -47,7 +48,7 @@ jobs:
       - name: Assemble and exercise actual static product
         run: |
           set -euo pipefail
-          python3 experiments/product-preview/build.py /tmp/little-machines-site
+          python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'No site deployment or engine artifact upload.'
