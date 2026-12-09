@@ -15,7 +15,7 @@ h1,h2,h3,p{margin:0}h1{font-size:clamp(26px,3vw,32px);line-height:1.16;letter-sp
 button,select,input,a.primary{font:inherit}
 button,a.primary,#source-label{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:var(--control);padding:7px 12px;border:1px solid var(--control-line);background:var(--surface);color:var(--ink);border-radius:6px;text-decoration:none;font-weight:650;font-size:13px}
 button:enabled,a[href],#source-label{cursor:pointer}button:disabled{opacity:.56;cursor:not-allowed}
-button:enabled:hover{background:#eaf0f7}.primary,#source-label{background:var(--accent);border-color:var(--accent);color:white}button.primary:enabled:hover,a.primary:hover,#source-label:hover{background:var(--accent-hover)}
+button:enabled:hover{background:#eaf0f7}button.primary,a.primary,#source-label{background:var(--accent);border-color:var(--accent);color:white}button.primary:enabled:hover,a.primary:hover,#source-label:hover{background:var(--accent-hover)}
 .modes button{border-color:transparent;background:transparent;color:var(--muted);min-height:34px}
 .modes button[aria-pressed=true]{background:var(--surface);color:var(--ink);border-color:#b8c6d4}
 a{color:#1456a9;text-underline-offset:3px}
