@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Hosted UI qualification, using independent Python csv parsing and real downloads."""
+import argparse
+import csv
+from io import BytesIO, StringIO
+import json
+from pathlib import Path
+import time
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+import ezdxf
+from PIL import Image
+from playwright.sync_api import expect, sync_playwright
+
+# Independent generator and parser; records with zero fields are distinct from one empty field.
+def reference(raw, delim):
+    return list(csv.reader(StringIO(raw.decode("utf-8-sig"),newline=""),delimiter=delim,strict=True))
+
+def fixture(rows, delim, bom=False, ending="\r\n"):
+    out=StringIO(newline="")
+    csv.writer(out,delimiter=delim,lineterminator=ending).writerows(rows)
+    return (b"\xef\xbb\xbf" if bom else b"")+out.getvalue().encode()
+
+def file(raw, name):
+    return {"name":name,"mimeType":"application/octet-stream","buffer":raw}
+
+def run(origin, flavor, output):
+    rows=[["ID","Name","Name","","Notes"],["000123","中文","  spaced  ","2026-12-10","1.230"],
+          ["123456789012345678901","a,b","c\td",'quote "inside"',"line 1\r\nline 2"],
+          ["=1+2","  @formula","-003",'<script>unsafe</script>',"😄"],
+          [],[""],["a",""],["001","\ufeffliteral","\nline"]]
+    source_csv=fixture(rows,",",True)
+    source_tsv=fixture(rows,"\t",False)
+    assert reference(source_csv,",")==rows and reference(source_tsv,"\t")==rows
+    external,errors=[],[]
+    output.mkdir(parents=True,exist_ok=True)
+    with sync_playwright() as pw,TemporaryDirectory() as td:
+        browser=({"chrome":lambda:pw.chromium.launch(channel="chrome"),"edge":lambda:pw.chromium.launch(channel="msedge"),
+                  "chromium":pw.chromium.launch,"firefox":pw.firefox.launch,"webkit":pw.webkit.launch}[flavor])()
+        ctx=browser.new_context(accept_downloads=True, service_workers="block",viewport={"width":1280,"height":900})
+        ctx.set_default_timeout(9000)
+        requests=[]
+        def route(r):
+            if r.request.url.startswith(origin+"/") and r.request.method=="GET" and not r.request.post_data:
+                requests.append(r.request.url);r.continue_()
+            elif r.request.url.startswith("blob:"+origin+"/"):r.continue_()
+            else:external.append(r.request.url);r.abort()
+        ctx.route("**/*",route)
+        ctx.add_init_script("""(()=>{
+          const W=window.Worker, a=window.delQA={workers:0,high:0,urls:new Set(),stages:[],cancel:'',frames:0,worst:0};
+          let t=performance.now();setInterval(()=>{const n=performance.now();a.worst=Math.max(a.worst,n-t);t=n;},16);
+          const animation=()=>{a.frames++;requestAnimationFrame(animation);};requestAnimationFrame(animation);
+          window.Worker=class extends W{
+            constructor(...v){super(...v);this.tracked=String(v[0]).endsWith('delimited.worker.mjs');
+              if(this.tracked){
+                a.workers++;a.high=Math.max(a.high,a.workers);
+                this.addEventListener('message',({data:d})=>{
+                  if(d.kind==='progress'){
+                    a.stages.push(d.stage);
+                    if(a.cancel===d.stage){a.cancel='';document.querySelector('#cancel').click();}
+                  }
+                });
+              }
+            }
+            terminate(){if(this.tracked){this.tracked=false;a.workers--;}return super.terminate();}
+          };
+          const make=URL.createObjectURL.bind(URL),drop=URL.revokeObjectURL.bind(URL);
+          URL.createObjectURL=(v)=>{const u=make(v);a.urls.add(u);return u;};
+          URL.revokeObjectURL=(u)=>{a.urls.delete(u);return drop(u);};
+        })();""")
+        page=ctx.new_page()
+        page.on("pageerror",lambda e:errors.append(str(e)))
+        base=origin+"/converter/"
+        page.goto(base)
+        expect(page.locator("html")).to_have_attribute("data-ready","true")
+        assert not any("delimited." in r for r in requests)
+        val=lambda code:page.evaluate("()=>"+code)
+        def upload(raw,name):
+            began=time.perf_counter()
+            page.locator("#source").set_input_files(file(raw,name))
+            expect(page.locator(".job-status")).not_to_have_text("Detecting format…",timeout=12000)
+            return round((time.perf_counter()-began)*1000,1)
+        def choose(source):
+            disclosure=page.locator("#data-settings")
+            if disclosure.get_attribute("open") is None:disclosure.locator("summary").click()
+            page.locator("#data-source").select_option(source)
+        def save(selector,name):
+            with page.expect_download() as dl:page.locator(selector).click()
+            path=Path(td)/name
+            dl.value.save_as(path)
+            return path.read_bytes()
+        def convert(to, expected):
+            started=time.perf_counter()
+            page.locator("#convert").click()
+            expect(page.locator(".job")).to_have_attribute("data-state","done",timeout=11000)
+            expect(page.locator("#result-summary")).to_contain_text("record order checked")
+            visible=round((time.perf_counter()-started)*1000,1)
+            got=save("#download","out."+to)
+            assert not got.startswith(b"\xef\xbb\xbf")
+            assert reference(got,"," if to=="csv" else "\t")==expected
+            report=json.loads(save("#report","report.json"))
+            assert report["output"]["bytes"]==len(got)
+            assert report["counts"]["records"]==len(expected)
+            return got, visible, report
+        upload(source_csv,"records.txt")
+        expect(page.locator(".target")).to_have_value("table-tsv")
+        expect(page.locator("#data-risks")).to_contain_text("potentially formula-like cells")
+        expect(page.locator("#data-risks")).to_contain_text("different field counts")
+        expect(page.locator("#data-preview")).to_contain_text("000123")
+        expect(page.locator("#data-preview")).to_contain_text("<script>unsafe</script>")
+        assert page.locator("#data-preview script").count()==0
+        page.locator("#data-header").check()
+        assert page.get_by_role("columnheader",name="Name",exact=True).count()==2
+        expect(page.locator("#allow-lab")).not_to_be_checked()
+        tsv,_,_=convert("tsv",rows)
+        if flavor=="chromium":
+            for name,w,h in (("desktop",1280,900),("tablet",768,1024),("mobile",390,844)):
+                page.set_viewport_size({"width":w,"height":h})
+                actual=page.evaluate("innerWidth")
+                assert actual==w and page.evaluate("document.documentElement.scrollWidth")<=w,(name,actual)
+                page.screenshot(path=str(output/("table-"+name+".png")),full_page=True,animations="disabled")
+            page.set_viewport_size({"width":1280,"height":900})
+        upload(source_tsv,"wrong-extension.csv")
+        expect(page.locator(".target")).to_have_value("table-csv")
+        independent_csv,_,_=convert("csv",rows)
+        upload(tsv,"roundtrip.tsv");convert("csv",rows)
+        upload(independent_csv,"roundtrip.csv");convert("tsv",rows)
+        upload(b"one,two\tthree\n","ambiguous.txt")
+        expect(page.locator(".job-status")).to_contain_text("Choose comma or tab")
+        expect(page.locator("#convert")).to_be_disabled()
+        choose("tsv");convert("csv",[["one,two","three"]])
+        choose("csv");convert("tsv",[["one","two\tthree"]])
+        upload(b'one\n','column.csv');choose("csv");convert("tsv",[["one"]])
+        upload(b'','empty.tsv');choose("tsv");result,_,_=convert("csv",[]);assert result==b""
+        upload(b'\xef\xbb\xbf','bom.csv');choose("csv");convert("tsv",[])
+        for raw,reason in [(b"bad,\xff","Invalid UTF-8"),(b"a,\x00\n","NUL"),(b'a,"broken',"Unclosed quoted field"),
+                           (b'a,"b"tail',"closing quote"),(b'one,two\rnext,record',"lone CR"),
+                           (b'x'*65537,"65,536"),(b'x,'*256+b'x',"256 fields"),
+                           (b'a,b\n'*50001,"50,000"),(b'x,'*250+b'x\n'+(b'x,'*250+b'x\n')*1000,"250,000")]:
+            upload(raw,"malformed.csv")
+            if "Choose comma or tab" in page.locator(".job-status").inner_text():choose("csv")
+            expect(page.locator(".job-status")).to_contain_text(reason)
+            expect(page.locator("#convert")).to_be_disabled()
+        page.locator("#source").set_input_files(file(b"0"*2097153,"oversize.csv"))
+        expect(page.locator("#intake-note")).to_contain_text("2 MiB")
+        expect(page.locator("#convert")).to_be_disabled()
+        # Empty binary/JSON files are not part of this converter.
+        upload(b'{"a":1,"b":2}',"data.json")
+        expect(page.locator(".job-status")).to_have_text("Format not recognised")
+        print("DELIMITED_DIALECT",flavor,"both directions, ambiguity, empty and malformed",flush=True)
+
+        # ~2 MiB, ~37k rows, exact external ordering check; cancel at two real worker phases.
+        original=["000000","中文","  significant  ",'comma,tab\t',"-001"]
+        per_row=fixture([original],",")
+        repeat=(2097152-128)//len(per_row)
+        assert repeat<50000 and repeat*5<=250000,(repeat,len(per_row))
+        big=per_row*repeat
+        preview_ms=upload(big,"near-limit.csv")
+        expect(page.locator("#data-stats")).to_contain_text("records")
+        assert page.locator("#data-preview tbody tr").count()==12
+        val("(delQA.worst=0)")
+        frames_before=val("delQA.frames")
+        for stage in ("parsing","serialising"):
+            page.evaluate("(stage)=>{delQA.cancel=stage}",stage)
+            page.locator("#convert").click()
+            expect(page.locator(".job")).to_have_attribute("data-state","cancelled",timeout=10000)
+            expect(page.locator("#download")).to_be_hidden()
+            assert val("delQA.workers")==0 and val("delQA.stages.at(-1)") in (stage,"serialising"),(stage,val("delQA.stages"))
+            # Retry once and download, then reload the same input for the next phase.
+            page.locator(".retry").click()
+            expect(page.locator(".job")).to_have_attribute("data-state","done",timeout=13000)
+            assert reference(save("#download","retried.tsv"),"\t")==[original]*repeat
+            assert val("delQA.workers")==0
+            if stage=="parsing":upload(big,"near-limit.csv")
+        report=json.loads(save("#report","large-report.json"))
+        batch_stats={"input_bytes":len(big),"records":repeat,
+                     "max_timer_gap_ms":round(val("delQA.worst"),1),"animation_frames":val("delQA.frames")-frames_before,
+                     "workers_after_retry":val("delQA.workers"),"peak_count_observed":val("delQA.high")}
+        page.locator(".remove").click()
+        assert val("delQA.urls.size")==0
+        print("DELIMITED_LIMITS",flavor,batch_stats,flush=True)
+
+        dxf=ezdxf.new("R2000");dxf.units=4;dxf.modelspace().add_line((0,0),(100,50));dxf.saveas(Path(td)/"test.dxf")
+        img=BytesIO();Image.new("RGBA",(12,8),(220,75,2,160)).save(img,"PNG")
+        page.goto(base);page.locator("#workspace").click()
+        page.locator("#source").set_input_files([file(source_csv,"records.csv"),file(img.getvalue(),"raster.png"),
+                                                file((Path(td)/"test.dxf").read_bytes(),"drawing.dxf")])
+        items=page.locator(".job")
+        expect(items.nth(0).locator(".target")).to_have_value("table-tsv")
+        expect(items.nth(1).locator(".target")).to_have_value("image-webp")
+        expect(items.nth(2).locator(".target")).to_be_disabled()
+        page.locator("#allow-lab").check();items.nth(2).locator(".target").select_option("dxf-svg")
+        at=time.perf_counter();page.locator("#convert").click()
+        expect(page.locator("#queue-count")).to_contain_text("3 complete",timeout=16000)
+        batch_ms=round((time.perf_counter()-at)*1000,1)
+        with ZipFile(BytesIO(save("#download-zip","mixed.zip"))) as archive:
+            assert archive.testzip() is None
+            assert archive.namelist()==["records-converted.tsv","raster-converted.webp","drawing-converted.svg"]
+            assert reference(archive.read(archive.namelist()[0]),"\t")==rows
+            for i,n in enumerate(archive.namelist(),1):
+                assert archive.read(n)==save(f".job:nth-child({i}) .job-download",f"entry-{i}")
+        assert not external and not errors,(external,errors)
+        result={"browser":flavor,"version":browser.version,"directions":"2/2 plus independent round trips",
+                "large_preview_ready_ms":preview_ms,"large_worker_ms":report["timings"],"limits":batch_stats,
+                "mixed_batch_ms":batch_ms,"external_requests":len(external)}
+        print("DELIMITED_MATRIX "+json.dumps(result),flush=True)
+        (output/(flavor+".json")).write_text(json.dumps(result,indent=2)+"\n")
+        browser.close()
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("origin");parser.add_argument("browser");parser.add_argument("output",type=Path)
+    a=parser.parse_args();run(a.origin.rstrip("/"),a.browser,a.output)

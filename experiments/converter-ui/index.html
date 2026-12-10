@@ -14,7 +14,7 @@
       <a class="brand" href="../" aria-label="Little Machines home">Little Machines</a>
       <span class="badge">Development preview</span>
     </header>
-    <div class="tool-heading"><div><p class="eyebrow">IMAGES / CAD</p><h1>File Converter</h1><p class="intro">Convert images and inspect or export drawings.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
+    <div class="tool-heading"><div><p class="eyebrow">IMAGES / CAD / TABLES</p><h1>File Converter</h1><p class="intro">Convert images and tables, or inspect and export drawings.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
 
     <div class="modes" role="group" aria-label="Conversion workspace">
       <button id="quick" aria-pressed="true" disabled>Quick Convert</button>
@@ -28,7 +28,7 @@
           <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
           <div class="picker"><input type="file" id="source" aria-describedby="capacity" disabled><label for="source" id="source-label">Choose a local file</label></div>
           <p class="note" id="drop-hint">or drag and drop here</p>
-          <p class="note" id="capacity">One file: images up to 8 MiB; CAD up to 2 MiB.</p>
+          <p class="note" id="capacity">One file: images up to 8 MiB; CAD and tables up to 2 MiB.</p>
           <button type="button" id="sample" class="sample-action" disabled>Try a sample drawing</button>
         </div>
         <div class="routing">
@@ -99,6 +99,25 @@
             <ul id="warnings" hidden></ul>
             <details class="validation-details"><summary>Validation checks</summary><p class="note" id="checks"></p></details>
           </div>
+          <section id="data-options" aria-labelledby="data-heading" hidden>
+            <h3 id="data-heading">Delimited text</h3>
+            <p class="note">CSV ↔ TSV. Cell text and order stay unchanged. Output uses UTF-8 without BOM and CRLF between records.</p>
+            <p id="data-stats" class="data-stats" hidden></p>
+            <p id="data-risks" class="loss" role="status" hidden></p>
+            <div id="data-dialect" hidden><details id="data-settings">
+              <summary>Source delimiter</summary>
+              <label>Read fields separated by <select id="data-source">
+                <option value="">Choose comma or tab</option>
+                <option value="csv">Comma (CSV)</option>
+                <option value="tsv">Tab (TSV)</option>
+              </select></label>
+            </details></div>
+            <label class="check-label"><input id="data-header" type="checkbox"> Show first record as headers (preview only)</label>
+            <div id="data-table-wrap" role="region" aria-label="Source table preview" tabindex="0" hidden>
+              <table id="data-preview" aria-label="Source fields, displayed as text"><caption class="visually-hidden">Source fields, displayed as text</caption></table>
+            </div>
+            <p id="data-preview-note" class="note" hidden></p>
+          </section>
           <section id="raster-options" aria-label="Image settings" hidden>
             <p id="raster-notice" class="note">Images are re-encoded without their original metadata or profiles. Colour handling varies by browser; PNG profiles are skipped. For colour-critical work, use an sRGB original.</p>
             <div id="raster-comparison" class="raster-previews">

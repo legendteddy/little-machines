@@ -61,10 +61,13 @@ function rasterCapabilities(){
 }
 const imageWarning=target=>target==='jpeg'?'JPEG is lossy and fills transparency with the selected background.':
   target==='webp'?'WebP is re-encoded using the quality setting.':'PNG does not restore detail previously lost in compression.';
-const labels = {png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
+const labels = {csv:'CSV',tsv:'TSV',png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const status = message => { element('status').textContent = message; };
 const eligibleRoutes=(job,includeLab)=>job.raster
   ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
+  : job.data ? (job.format&&job.hasTargets?[{id:'table-'+(job.format==='csv'?'tsv':'csv'),target:job.format==='csv'?'tsv':'csv',
+      warning:'Cell text stays unchanged. Import columns as text in your spreadsheet; opening directly may evaluate formulas or reinterpret values.',
+      scope:'UTF-8 quoted delimited text only. Record endings and quoting can change; fields and record order are checked.'}]:[])
   : routesFor(job.format,runtime,{includeLab,includeHybrid})
   .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
 const jobRoute = job => eligibleRoutes(job,allowLab.checked).find(op=>op.id===job.target);
@@ -219,9 +222,172 @@ for(const id of ['raster-quality','raster-width','raster-height','raster-resize'
   element(id).addEventListener('change',rasterSetting);
 element('raster-source').addEventListener('load',()=>element('raster-preview-error').hidden=true);
 element('raster-source').addEventListener('error',()=>element('raster-preview-error').hidden=false);
+const DATA_LIMIT=2*1024*1024, DATA_OUTPUT=4*1024*1024;
+let dataScan=Promise.resolve(), lastTable=null, lastHeader=false;
+const dataFile=file=>/\.(csv|tsv)$/i.test(file.name)||/^(text\/csv|text\/tab-separated-values)$/i.test(file.type);
+function looksDelimited(file,header){
+  if(dataFile(file))return true;
+  if(!header.length||(!/\.txt$/i.test(file.name)&&/\.[^./]+$/.test(file.name)))return false;
+  if(/^[\s\uFEFF]*[\[{]/.test(new TextDecoder().decode(header.subarray(0,128))))return false;
+  // A filename alone never chooses a delimiter. Unknown binary/signature-based files stay out.
+  if(header.some(byte=>byte<32&&![9,10,13].includes(byte)))return false;
+  return header.includes(9)||header.includes(44);
+}
+function classifyData(job){
+  job.data=true;
+  const scan=async()=>{
+    if(!jobs.includes(job))return;
+    const bytes=await job.file.arrayBuffer();
+    if(!jobs.includes(job))return;
+    await new Promise(resolve=>{
+      let worker,timer;
+      const end=()=>{
+        clearTimeout(timer);worker?.terminate();job.stopInspect=null;resolve();
+      };
+      const fail=message=>{
+        job.state='failed';job.message=message;end();syncControls();
+      };
+      try{
+        worker=new Worker('./delimited.worker.mjs',{type:'module'});
+        job.stopInspect=end;
+        timer=setTimeout(()=>fail('Delimited inspection timed out.'),TIMEOUT_MS);
+        worker.onerror=worker.onmessageerror=()=>fail('Delimited worker unavailable. Reload and try again.');
+        worker.onmessage=({data})=>{
+          if(data?.kind!=='inspected')return fail(data?.error??'Invalid delimited inspection.');
+          job.dataInfo=data;
+          setDataFormat(job,data.format??'');
+          end();syncControls();
+        };
+        worker.postMessage({kind:'inspect',bytes},[bytes]);
+      }catch{fail('Unable to inspect this file in a local worker.');}
+    });
+  };
+  const task=dataScan.then(scan);
+  dataScan=task.catch(()=>{});
+  return task;
+}
+function setDataFormat(job,format){
+  clearResult(job);
+  job.format=format;
+  job.target='';
+  job.hasTargets=false;
+  job.targetSelect.replaceChildren(new Option('Choose target',''));
+  job.state='detected';
+  const info=job.dataInfo,choice=info?.choices[format];
+  if(!format){
+    if(info&&Object.values(info.choices).every(v=>v.error)){
+      job.state='failed';
+      const descriptions=['csv','tsv'].map(f=>labels[f]+': '+info.choices[f].error);
+      job.message=descriptions[0].slice(descriptions[0].indexOf(': '))===descriptions[1].slice(descriptions[1].indexOf(': '))?
+        info.choices.csv.error:descriptions.join(' · ');
+    }else job.message='Choose comma or tab to resolve the source delimiter.';
+  }else if(!choice||choice.error){
+    job.state='failed';job.message=choice?.error??'Unable to read the selected delimiter.';
+  }else{
+    const other=format==='csv'?'tsv':'csv';
+    job.target='table-'+other;
+    job.targetSelect.add(new Option(labels[other]+' · Suggested',job.target));
+    job.targetSelect.value=job.target;
+    job.hasTargets=true;
+    job.state='ready';
+    job.message=labels[format]+' · '+choice.rows.toLocaleString()+' records · '+labels[other]+' suggested';
+  }
+}
+function showData(job){
+  const opts=element('data-options'), ambiguity=element('data-dialect'), select=element('data-source');
+  const header=element('data-header'), table=element('data-preview');
+  const info=job?.dataInfo, summary=info?.choices[job?.format];
+  opts.hidden=!job?.data;
+  if(!job?.data)return;
+  ambiguity.hidden=!info;
+  if(info){
+    const disclosure=element('data-settings');
+    if(disclosure.dataset.job!==job.warning.id){
+      disclosure.dataset.job=job.warning.id;
+      disclosure.open=!job.format;
+    }
+    select.value=job.format||'';
+    select.disabled=['running','queued'].includes(job.state);
+  }
+  const ready=summary&&!summary.error;
+  element('data-stats').hidden=!ready;
+  element('data-risks').hidden=!ready||(!summary.risky&&!summary.ragged);
+  header.checked=!!job.dataHeader;
+  header.closest('label').hidden=!ready||!summary.rows;
+  element('data-table-wrap').hidden=!ready||!summary.rows;
+  element('data-preview-note').hidden=!ready||!summary.rows;
+  if(!ready){lastTable=null;table.replaceChildren();return;}
+  element('data-stats').textContent=summary.rows.toLocaleString()+' records · up to '+summary.columns.toLocaleString()+' columns · Source '+sizeLabel(job.file.size)+
+    (job.result?' → Output '+sizeLabel(job.result.outputBlob.size):'')+(info.bom?' · Source has UTF-8 BOM':'');
+  element('data-risks').textContent=[
+    summary.risky?summary.risky.toLocaleString()+' potentially formula-like cells. Output preserves them unchanged. In spreadsheets, import each column as text; do not open directly.':'',
+    summary.ragged?'Records have different field counts. Missing fields are not filled.':''
+  ].filter(Boolean).join(' ');
+  element('data-preview-note').textContent=(summary.shortened?'Preview is limited to the first 12 records, 8 fields and 120 code units per field. ':'')+
+    'First-record header setting changes this preview only.';
+  if(lastTable===summary&&lastHeader===header.checked)return;
+  lastTable=summary;lastHeader=header.checked;
+  const columns=Math.min(8,Math.max(1,summary.columns));
+  const head=document.createElement('thead'), hr=document.createElement('tr');
+  const no=document.createElement('th');no.scope='col';no.textContent='Record';hr.append(no);
+  const row0=summary.preview[0];
+  for(let i=0;i<columns;i++){
+    const cell=document.createElement('th');cell.scope='col';
+    cell.textContent=header.checked?(row0[i]??'—'):'Field '+(i+1);
+    hr.append(cell);
+  }
+  head.append(hr);
+  const body=document.createElement('tbody');
+  for(const [number,row] of summary.preview.entries()){
+    if(number===0&&header.checked)continue;
+    const tr=document.createElement('tr'), count=document.createElement('th');
+    count.scope='row';count.textContent=String(number+1);tr.append(count);
+    for(let i=0;i<columns;i++){
+      const td=document.createElement('td');
+      if(i<row.length)td.textContent=row[i];
+      else{td.textContent='—';td.setAttribute('aria-label','Missing field');td.dataset.missing='';}
+      tr.append(td);
+    }
+    body.append(tr);
+  }
+  table.replaceChildren(head,body);
+}
+element('data-source').addEventListener('change',e=>{
+  if(!selected?.dataInfo||['running','queued'].includes(selected.state))return;
+  setDataFormat(selected,e.target.value);syncControls();
+});
+element('data-header').addEventListener('change',e=>{if(selected?.data){selected.dataHeader=e.target.checked;showData(selected);}});
+async function acceptData(job,d,run){
+  if(d?.kind==='progress')return;
+  if(d?.kind==='error')throw Error(d.error);
+  if(d?.kind!=='converted'||d.format!==job.request.target||!(d.bytes instanceof ArrayBuffer)||d.bytes.byteLength>DATA_OUTPUT||
+     !d.summary||!Number.isSafeInteger(d.summary.rows)||!Number.isSafeInteger(d.summary.columns))throw Error('Invalid delimited result; nothing was retained.');
+  const info=job.dataInfo.choices[job.format], s=d.summary;
+  if(s.rows!==info.rows||s.columns!==info.columns||s.cells!==info.cells||s.risky!==info.risky||s.ragged!==info.ragged)
+    throw Error('Source inspection and conversion counts differ.');
+  const outputBlob=new Blob([d.bytes],{type:d.format==='csv'?'text/csv;charset=utf-8':'text/tab-separated-values;charset=utf-8'});
+  const record={schema:'little-machines-delimited-v1',runtime:'browser-worker',preview:true,
+    input:{format:job.format,bytes:job.file.size,bom:d.bom},
+    output:{format:d.format,bytes:outputBlob.size,bom:false,recordSeparator:'CRLF'},
+    counts:{records:s.rows,maxFields:s.columns,cells:s.cells,formulaLike:s.risky,ragged:s.ragged},timings:d.timings,
+    validation:{status:'field-values-and-record-order',checks:['Canonical output was reparsed and every field and record matched the input','No cell transformations were applied']},
+    details:{warnings:['Spreadsheet applications can reinterpret text and execute formula-like fields. Import as text. Quoting alone does not make formulas safe.']}};
+  if(job.request.checksum){
+    const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+    record.input.sha256=await hash(await job.file.arrayBuffer());record.output.sha256=await hash(d.bytes);
+  }
+  if(active!==run)return;
+  const report=new Blob([JSON.stringify(record,null,2)],{type:'application/json'});
+  const bytes=outputBlob.size+report.size;
+  if(bytes+jobs.reduce((sum,j)=>sum+(j.result?.bytes??0),0)>MAX_RESULT_BYTES)throw Error('Results exceed 24 MiB. Download and remove a result before retrying.');
+  const outputUrl=URL.createObjectURL(outputBlob),reportUrl=URL.createObjectURL(report);
+  job.result={format:d.format,record,outputBlob,outputUrl,reportUrl,previewUrl:null,urls:[outputUrl,reportUrl],bytes};
+  finish(job,'done','Field values and record order checked.');
+}
+
 function showDetails() {
   const job = selected;
-  showRaster(job);
+  showRaster(job);showData(job);
   element('empty').hidden = Boolean(job);
   element('details').hidden = !job;
   const output = element('download');
@@ -241,19 +407,19 @@ function showDetails() {
   if (job?.failureUrl) failure.href = job.failureUrl;
   else failure.removeAttribute('href');
   const jump=element('view-result');
-  jump.hidden=!(job?.result||job?.failureUrl);
-  jump.textContent=job?.result?'View output':'Review error';
+  jump.hidden=!(job?.result||job?.failureUrl||job?.dataInfo&&!job.format);
+  jump.textContent=job?.result?'View output':job?.dataInfo&&!job.format?'Choose delimiter':'Review error';
   if (!job) {detailJob=null;return;}
 
   const {result} = job;
   const op = jobRoute(job) ?? (result && routesFor(job.format,runtime,{includeLab:true,includeHybrid}).find(o=>o.id===result.record.operation));
   element('selected-name').textContent = job.file.name;
-  element('format').textContent = detectedLabel(job) + ' · ' + job.file.size.toLocaleString() + ' bytes · Detected from contents';
+  element('format').textContent = (job.data?(labels[job.format]??'Delimited text')+' · '+sizeLabel(job.file.size):detectedLabel(job) + ' · ' + job.file.size.toLocaleString()+ ' bytes · Detected from contents');
   const hint=element('selection-hint');
-  hint.hidden=Boolean(op);
+  hint.hidden=Boolean(op)||Boolean(job.data);
   hint.textContent=!job.format?job.message:!job.hasTargets
     ? 'No compatible operation is available in this build.'
-    : !job.raster&&!allowLab.checked?'Enable manual Lab routes, then choose a target.'
+    : !job.raster&&!job.data&&!allowLab.checked?'Enable manual Lab routes, then choose a target.'
     : eligibleRoutes(job,true).map(route=>routeGuidance[route.id]).filter(Boolean).join(' ')+' Choose a target to review its limits.';
   const scope=element('route-scope');
   scope.hidden=!op||Boolean(job.raster);
@@ -271,14 +437,14 @@ function showDetails() {
   element('result').hidden = !result;
   if (!result) return;
 
-  element('result-summary').textContent = job.raster?'Format and dimensions checked · Visual fidelity unverified':labels[result.format] + ' · ' +
+  element('result-summary').textContent = job.data?'Field values and record order checked':job.raster?'Format and dimensions checked · Visual fidelity unverified':labels[result.format] + ' · ' +
     result.record.output.bytes.toLocaleString() + ' bytes · Unverified fidelity';
   element('checks').textContent = result.record.validation.checks.join('. ') + '.';
   const units = result.format === 'dxf' ? 'mm' : result.record.details.units;
   if(!result.previewUrl)closeViewer();
   drawing.hidden = !result.previewUrl;
   element('viewer-dimensions').textContent='';
-  if(job.raster){element('bounds').hidden=true;}
+  if(job.raster||job.data){element('bounds').hidden=true;}
   else if (result.bounds) {
     const [minX, minY, maxX, maxY] = result.bounds;
     if(result.previewUrl)element('viewer-dimensions').textContent=
@@ -334,7 +500,8 @@ function syncControls() {
   guide.textContent=ready?ready+' ready. Review each selected route’s warning before processing.'
     : running?'Processing on this device. You can cancel pending work.'
     : jobs.some(j=>j.state==='detecting')?'Detecting file formats…'
-    : !allowLab.checked&&jobs.some(j=>!j.raster&&j.state==='detected'&&j.hasTargets)?'Enable manual laboratory routes to select a CAD operation.'
+    : !allowLab.checked&&jobs.some(j=>!j.raster&&!j.data&&j.state==='detected'&&j.hasTargets)?'Enable manual laboratory routes to select a CAD operation.'
+    : jobs.some(j=>j.data&&j.state==='detected'&&!j.format)?'Choose a source delimiter in Review & output.'
     : jobs.some(j=>j.state==='detected'&&j.hasTargets)?'Choose a target for each file you want to process.'
     : done?'Outputs are ready to download. Fidelity remains unverified.'
     : failed||cancelled?'Review the message for each affected file. Retry where available.'
@@ -345,7 +512,7 @@ function syncControls() {
   element('drop-hint').textContent=jobs.length?(workspace?'or drop more files':'or drop a replacement'):'or drag and drop here';
   element('routing-description').textContent=allowLab.checked
     ? 'Choose a compatible target and review its limitations. No automatic experimental routing.'
-    : 'Images use suggested targets. CAD Lab routes always require manual selection.';
+    : 'Images and tables use suggested targets when recognised. CAD Lab routes always require manual selection.';
   convertButton.textContent=ready?(workspace?'Process '+ready+' '+(ready===1?'file':'files'):'Process file'):'Process ready files';
   element('sample').hidden=Boolean(jobs.length);
   element('sample').disabled=!initialised||Boolean(active);
@@ -362,7 +529,7 @@ function syncControls() {
     job.line.textContent = job.message;
     job.row.dataset.state=job.state;
     job.targetSelect.closest('label').hidden = !job.hasTargets;
-    job.targetSelect.disabled = (!job.raster&&!allowLab.checked) || immovable;
+    job.targetSelect.disabled = (!job.raster&&!job.data&&!allowLab.checked) || immovable;
     // Every ready route exposes its loss warning next to the file, not only in the selected detail pane.
     const route=jobRoute(job);
     job.warning.hidden=!route||job.state==='done';
@@ -387,12 +554,13 @@ function chooseMode(useWorkspace) {
   element('workspace').setAttribute('aria-pressed', String(workspace));
   source.multiple = workspace;
   element('capacity').textContent = workspace
-    ? 'Up to 12 files and 16 MiB total. Per file: images 8 MiB; CAD 2 MiB.'
-    : 'One file: images up to 8 MiB; CAD up to 2 MiB.';
+    ? 'Up to 12 files and 16 MiB total. Per file: images 8 MiB; CAD and tables 2 MiB.'
+    : 'One file: images up to 8 MiB; CAD and tables up to 2 MiB.';
   syncControls();
 }
 
 function requestFor(job) {
+  if(job.data)return {source:job.format,target:jobRoute(job).target,checksum:checksum.checked};
   if(job.raster){
     const s=job.settings,info=job.rasterInfo;
     return {target:jobRoute(job).target,width:s.resize?s.width:info.width,height:s.resize?s.height:info.height,
@@ -421,7 +589,7 @@ function finish(job, state, message, continueQueue = true, error = null, phase =
   if (state === 'failed' || state === 'cancelled') {
     clearResult(job);
     const issue = error ?? new OperationError(state==='cancelled'?'cancelled':'runtime',state==='cancelled'?'CANCELLED':'WORKER_FAILURE',message);
-    const record = job.raster?{schema:'little-machines-raster-failure-v1',inputBytes:job.file.size,settings:job.request,phase,elapsedMs,error:message}:failureRecord(job.request,runtime,issue,{phase,inputBytes:job.file.size,elapsedMs});
+    const record = job.data?{schema:'little-machines-delimited-failure-v1',inputBytes:job.file.size,phase,elapsedMs,error:message}:job.raster?{schema:'little-machines-raster-failure-v1',inputBytes:job.file.size,settings:job.request,phase,elapsedMs,error:message}:failureRecord(job.request,runtime,issue,{phase,inputBytes:job.file.size,elapsedMs});
     job.failureUrl = URL.createObjectURL(new Blob([JSON.stringify(record,null,2)],{type:'application/json'}));
   }
   job.state = state;
@@ -511,6 +679,14 @@ function pump() {
     if (active !== run) return;
     try {
       let asset;
+      if(job.data){
+        const worker=new Worker('./delimited.worker.mjs',{type:'module'});run.worker=worker;
+        worker.onerror=worker.onmessageerror=()=>{if(active===run)finish(job,'failed','Delimited worker unavailable. Reload and try again.');};
+        worker.onmessage=({data})=>{if(active===run)void acceptData(job,data,run).catch(error=>{
+          if(active===run)finish(job,'failed',error.message);
+        });};
+        const bytes=reader.result;worker.postMessage({kind:'convert',...job.request,bytes},[bytes]);return;
+      }
       if(job.raster){
         const worker=new Worker('./raster.worker.mjs',{type:'module'});run.worker=worker;
         worker.onerror=worker.onmessageerror=()=>{if(active===run)finish(job,'failed','Image worker unavailable. Try reloading the page.');};
@@ -586,6 +762,7 @@ function remove(job) {
   if (job.state === 'running') finish(job, 'cancelled', 'Cancelled. No output retained.', false);
   clearResult(job);
   if(job.sourceUrl)URL.revokeObjectURL(job.sourceUrl);
+  job.stopInspect?.();
   const index = jobs.indexOf(job);
   jobs.splice(index, 1);
   job.row.remove();
@@ -624,7 +801,7 @@ async function add(file) {
     clearResult(job);
     job.target = targetSelect.value;
     job.state = job.target&&!job.settingsError ? 'ready' : 'detected';
-    job.message = job.target ? (job.raster?'Ready to convert':'Ready · Laboratory route') : 'Choose a target.';
+    job.message = job.target ? (job.raster||job.data?'Ready to convert':'Ready · Laboratory route') : 'Choose a target.';
     selected = job;
     syncControls();
   };
@@ -663,6 +840,7 @@ async function add(file) {
     }
     if(file.size>INPUT_LIMIT)throw Error('CAD preview accepts files up to 2 MiB.');
     job.format = detectFormat(header);
+    if(!job.format&&looksDelimited(file,header)){await classifyData(job);return;}
     job.binary=job.format==='dxf'&&new TextDecoder().decode(prefix.slice(0,18)).startsWith('AutoCAD Binary DXF');
     const routes = eligibleRoutes(job,true);
     for (const route of routes) targetSelect.add(new Option((route.title??routeTitles[route.id]??labels[route.target])+' · Lab',route.id));
@@ -685,7 +863,7 @@ async function intake(files){
   if(!workspace&&files.length>1){files=files.slice(0,1);skipped.push('Quick Convert accepts one file. Use Batch workspace for batches.');}
   let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
   for (const file of files) {
-    if (!file.size || file.size > RASTER_INPUT) {
+    if ((!file.size&&!dataFile(file)) || file.size > RASTER_INPUT) {
       skipped.push(file.name + ' must be between 1 byte and 8 MiB.');
       continue;
     }

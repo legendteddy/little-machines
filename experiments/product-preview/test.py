@@ -157,12 +157,17 @@ def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
     try:
         if matrix is not None:
             import subprocess
-            photo, evidence, browsers = matrix
+            photo, evidence, browsers, table_only = matrix
             origin=live_url or f"http://127.0.0.1:{server.server_port}"
             failures=[]
             for name in browsers:
-                run=subprocess.run([sys.executable,str(HERE/"raster-matrix.py"),origin,name,str(photo),str(evidence)],timeout=150)
-                if run.returncode:failures.append(name)
+                args=([str(HERE/"delimited-matrix.py"),origin,name,str(evidence)] if table_only else
+                      [str(HERE/"raster-matrix.py"),origin,name,str(photo),str(evidence)])
+                try:
+                    run=subprocess.run([sys.executable,*args],timeout=160)
+                    if run.returncode:failures.append(name)
+                except subprocess.TimeoutExpired:
+                    failures.append(name+" (timed out)")
             assert not failures,failures
             return
         with sync_playwright() as p,TemporaryDirectory() as temp:
@@ -554,7 +559,8 @@ if __name__=="__main__":
     p.add_argument("--matrix",nargs="+",choices=["chromium","chrome","edge","firefox","webkit"])
     p.add_argument("--photo",type=Path)
     p.add_argument("--evidence",type=Path)
+    p.add_argument("--table-matrix",action="store_true")
     a=p.parse_args()
-    if a.matrix and (a.photo is None or a.evidence is None):p.error("--matrix requires --photo and --evidence")
+    if a.matrix and (a.evidence is None or (not a.table_matrix and a.photo is None)):p.error("--matrix requires --evidence and (for raster) --photo")
     main(a.site.resolve(),a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None,
-         (a.photo,a.evidence,a.matrix) if a.matrix else None)
+         (a.photo,a.evidence,a.matrix,a.table_matrix) if a.matrix else None)

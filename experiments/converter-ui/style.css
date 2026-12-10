@@ -138,3 +138,14 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-
   .raster-previews img{height:clamp(108px,21vh,170px)}
   .modes button,#raster-fields input[type=number],#raster-settings summary,#jpeg-background{min-height:44px}
 }
+
+#data-options{margin-block:12px}
+#data-options .data-stats{font-size:13px;font-weight:650;margin:7px 0}
+#data-settings summary{min-height:40px;align-content:center}
+#data-table-wrap{max-width:100%;overflow:auto;border:1px solid var(--control-line);border-radius:6px;margin:6px 0 8px;max-height:360px}
+#data-preview{border-collapse:collapse;width:100%;font-size:13px}
+#data-preview th,#data-preview td{border-bottom:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere;min-width:72px}
+#data-preview thead{background:#edf3fb}
+#data-preview [data-missing]{color:var(--muted)}
+#data-preview tbody th{font-variant-numeric:tabular-nums}
+@media(max-width:480px){#data-settings summary{min-height:44px}}

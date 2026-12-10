@@ -67,7 +67,7 @@ def package(dest):
             "experiments/cad-reuse/acadrust/Cargo.toml","experiments/cad-reuse/acadrust/Cargo.lock","experiments/cad-reuse/acadrust/src",
             "experiments/converter-ui/index.html","experiments/converter-ui/style.css","experiments/converter-ui/app.mjs",
             "experiments/converter-ui/zip.mjs","experiments/converter-ui/raster.mjs","experiments/converter-ui/raster.worker.mjs",
-            "experiments/converter-ui/worker.mjs","experiments/converter-ui/operations.mjs","experiments/converter-ui/svg-output.mjs",
+            "experiments/converter-ui/delimited.mjs","experiments/converter-ui/delimited.worker.mjs","experiments/converter-ui/worker.mjs","experiments/converter-ui/operations.mjs","experiments/converter-ui/svg-output.mjs",
             "experiments/converter-ui/dxf-inspect.mjs","experiments/converter-ui/qa-q03/build-identity.mjs",
             "experiments/dxf-svg/dxf-svg.mjs","experiments/svg-dxf/svg-dxf.mjs"
         ]
