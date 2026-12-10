@@ -54,7 +54,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends fonts-noto-cjk
           node --test experiments/pdf-feasibility/contract.test.mjs
           python3 experiments/pdf-feasibility/test-release-contract.py
-      - name: Assemble and exercise actual static product
+      - name: Assemble exact static candidate and verify corresponding source
+        id: site
         run: |
           set -euo pipefail
           if [ "$GITHUB_REF_NAME" = agents/pdf-utilities ] || [ "$GITHUB_REF_NAME" = agents/product-usability ]; then
@@ -63,11 +64,14 @@ jobs:
           else
             python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
           fi
+      - name: Exercise actual static product and mobile reflow
+        run: |
+          set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'No site deployment or engine artifact upload.'
       - name: Browser matrix, independent image and resource evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: |
           set -euo pipefail
           # NASA portrait, public domain, sourced from the versioned scikit-image fixture.
@@ -76,13 +80,13 @@ jobs:
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
             --matrix chromium chrome edge firefox webkit --photo /tmp/portrait.png --evidence /tmp/product-matrix
       - name: Independent delimited-data browser qualification
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
             --matrix chromium chrome edge firefox webkit --table-matrix --include-json --evidence /tmp/delimited-evidence
       - name: Independent XLSX browser and spreadsheet qualification
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -90,7 +94,7 @@ jobs:
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
             --matrix chromium chrome edge firefox webkit --workbook-matrix --evidence /tmp/xlsx-evidence
       - name: Independent XLSX import browser qualification
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
@@ -137,7 +141,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Before and after actual workflows, responsiveness and lazy asset use
-        if: github.ref_name == 'agents/product-usability'
+        if: github.ref_name == 'agents/product-usability' && !cancelled() && steps.site.outcome == 'success'
         run: |
           set -euo pipefail
           baseline=636f5018e489853c610cef2c6ec7ea227b55ffe8
@@ -156,7 +160,7 @@ jobs:
           if-no-files-found: error
 
       - name: Independent PDF downloads and responsive integrated workspace
-        if: (github.ref_name == 'agents/pdf-utilities' || github.ref_name == 'agents/product-usability') && !cancelled()
+        if: (github.ref_name == 'agents/pdf-utilities' || github.ref_name == 'agents/product-usability') && !cancelled() && steps.site.outcome == 'success'
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --renderer /tmp/pdf-renderer --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence/matrix.json

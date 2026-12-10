@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 import fitz
 from io import BytesIO
 from playwright.sync_api import sync_playwright, expect
+from xlsxwriter import Workbook
 
 
 def serve(root):
@@ -79,6 +80,21 @@ def browser_pss():
     return round(sum(values)/1024**2,1) if values else None
 
 
+def worksheet_read_recovery(page):
+    stream=BytesIO()
+    with Workbook(stream) as book:
+        for name in ("Original","Second"):
+            book.add_worksheet(name).write("A1",name)
+    page.locator("#source").set_input_files({"name":"read-test.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","buffer":stream.getvalue()})
+    sheet=page.locator("#workbook-sheet")
+    expect(sheet).to_have_value("0")
+    page.evaluate("""()=>{const read=File.prototype.arrayBuffer;File.prototype.arrayBuffer=function(){if(this.name==='read-test.xlsx')return Promise.reject(Error('Synthetic read failure'));return read.call(this);}}""")
+    sheet.select_option("1")
+    expect(page.locator(".job")).to_have_attribute("data-state","failed")
+    expect(page.locator(".job-status")).to_contain_text("Unable to read the local file")
+    expect(sheet).to_be_enabled()
+
+
 def measure(browser, origin, fixture, dest, candidate=False, axe=None):
     ctx=browser.new_context(accept_downloads=True,viewport={"width":1280,"height":900})
     page=ctx.new_page()
@@ -111,6 +127,7 @@ def measure(browser, origin, fixture, dest, candidate=False, axe=None):
         expect(page.locator("#intake-note")).to_contain_text("No files were changed")
         expect(page.locator(".inspect")).to_have_text("keep.csv")
         expect(page.locator("#download")).to_be_visible()
+        worksheet_read_recovery(page)
         available.get_by_role("link",name="PDF pages").click()
     else:
         page.get_by_role("link",name="PDF pages",exact=True).click()
@@ -153,6 +170,8 @@ def measure(browser, origin, fixture, dest, candidate=False, axe=None):
         expect(page.locator("#pages")).to_have_attribute("aria-invalid","false")
         page.get_by_role("button",name="Create PDF").click()
         expect(s).to_have_text("PDF ready to download.",timeout=13000)
+    page.get_by_role("button",name="Preview first output page").click()
+    expect(s).to_have_text("Page preview ready.",timeout=13000)
     record(page,dest/"pdf",axe)
     assert all(method=="GET" and (url.startswith(origin+"/") or url.startswith("blob:")) for method,url in requests),requests
     ctx.close()

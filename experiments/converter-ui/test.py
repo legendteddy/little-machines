@@ -73,7 +73,8 @@ def test(page, directory):
         info.value.save_as(target)
         return target.read_bytes()
 
-    expect(page.locator('#routing-title')).to_have_text('Smart Mode')
+    # Safe routing is a behavioural gate, not a dependency on heading copy.
+    expect(page.get_by_label('Choose laboratory targets manually')).not_to_be_checked()
     expect(page.locator('#convert')).to_be_disabled()
     page.locator('#source').set_input_files(upload('drawing.txt', dxf))
     expect(row(0)).to_contain_text('DXF detected')
