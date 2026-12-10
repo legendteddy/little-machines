@@ -46,3 +46,17 @@ The opt-in local integration assembles the standard converter and adds its PDF P
 A [read-only gate draft](verify-assets.py) checks exact served PDF asset bytes, canonical origin, critical CSP directives, WASM MIME, and agreed corresponding-source archive bytes/CRC. Loopback exercises actual policies and allows testing before the source archives exist. Outside loopback it fails closed without source archives. A reviewed source inventory and exact archive contents are still required before attaching this gate to the protected workflow.
 
 Pinned renderer source is [Mozilla PDF.js v6.5.438](https://github.com/mozilla/pdf.js/tree/0a4153349dc473ba950fc17941c5ca7eda43c1de) and the two served minified legacy files are from the hash-checked registry tarball (Apache-2.0). QPDF's official v12.4.3 source and the exact Emscripten, zlib and IJG source revisions and checksums are listed in `build-capped.sh`. Neither the PDF.js auxiliary font/CMap/worker-Wasm assets nor the PDFium or PyMuPDF dependencies are shipped by this local integration. Before release, retain the exact upstream licence/notice texts, rebuild inputs, relevant bundled-native attribution, and complete matching source alongside the project GPL source; verify the resulting manifest and archives separately from asset hashes.
+
+## Verified integrated checkpoint
+
+Runtime candidate `bdf8eee08f1a33ba697f106a3de914e669af5a2d` passed [hosted run 48539581339](https://github.com/legendteddy/little-machines/actions/runs/48539581339). Each browser passed both actual download routes, the offscreen thumbnail check, annotation/size/structural-index rejection, reorder, cancellation/retry and asset-only request checks. Independent pypdf and MuPDF comparisons verified the fixture pages. The separate Chromium test exercised the opt-in built converter link, return link, download and lazy loading. No deployment occurred.
+
+| Browser | Version | Extract / merge, synthetic smoke ms |
+| --- | --- | ---: |
+| chromium | 143.0.7499.4 | 61 / 63 |
+| chrome | 159.0.8154.58 | 70 / 62 |
+| edge | 158.0.4370.61 | 84 / 68 |
+| firefox | 144.0.2 | 148 / 94 |
+| webkit | 26.0 | 79 / 75 |
+
+The later read-only asset/source gate was exercised on loopback; it is not invoked by the protected deployment workflow. Keep publication blocked pending full converter regression on the integrated build, release source/notice assembly, and broadened PDF resource, thumbnail fidelity and accessibility evidence. No actual Safari or physical-device qualification is claimed.
