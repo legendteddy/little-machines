@@ -64,6 +64,7 @@ def fixtures(folder):
     with xlsxwriter.Workbook(formula) as w:
         s=w.add_worksheet("Reject");s.write_formula("A1","=1+2",None,3)
         s=w.add_worksheet("Usable");s.write_string("A1","safe")
+    w=Workbook();w.active["A1"]="&"*32767;w.save(folder/"entity-bound.xlsx")
     w=Workbook();w.active["A1"]="visible";w.active["IW1"]="too wide";w.save(folder/"wide.xlsx")
     w=Workbook();w.active["A1"]="visible";w.active.row_dimensions[1].hidden=True;w.save(folder/"hidden.xlsx")
     w=Workbook();w.active["A1"]="visible";w.active.merge_cells("A1:B2");w.save(folder/"merged.xlsx")
@@ -161,6 +162,9 @@ def run(origin,flavor,evidence,libreoffice=False,quick=False,executable=None):
         expect(job).to_have_attribute("data-state","done")
         assert parse(download(),"json")==inline_expected
         if not quick:
+            upload("entity-bound.xlsx");target.select_option("table-json");convert.click()
+            expect(job).to_have_attribute("data-state","done")
+            assert parse(download(),"json")==[["&"*32767]]
             upload("formula.xlsx",state="failed");expect(job).to_contain_text("Cached formula values are not used")
             sheet.select_option("1");expect(job).to_have_attribute("data-state","ready")
             for name,message in [("wide.xlsx","limit"),("hidden.xlsx","Unhide"),("merged.xlsx","Merged")]:

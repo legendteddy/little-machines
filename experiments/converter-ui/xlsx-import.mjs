@@ -45,7 +45,14 @@ function parseXML(bytes,rootName,namespace){
     const parent=stack.at(-1);
     if(token[0]!=='<'){
       if(token.includes(']]>'))xmlError();
-      if(parent){if(parent.text.length+token.length>131072)xmlError();parent.text+=entities(token);}
+      if(parent){
+        // Bound both representations: a legal 32,767-character cell can
+        // occupy more than 128 KiB of XML after entity escaping.
+        if(token.length>512*1024)xmlError();
+        const value=entities(token);
+        if(parent.text.length+value.length>65536)xmlError();
+        parent.text+=value;
+      }
       else if(!/^[ \t\n]*$/.test(token))xmlError();
       continue;
     }
@@ -112,7 +119,7 @@ function literal(node){
       pieces.push(lexical(only(child,'t',true)));
     }else if(!['rPh','phoneticPr'].includes(child.name))wbError();
   }
-  if(node.text.trim())wbError();
+  if(!/^[ \t\n\r]*$/.test(node.text))wbError();
   const text=pieces.join('').replace(/_x([0-9a-f]{4})_/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16)));
   if(text.length>32767||badChars.test(text))error('Unsupported workbook cell text or character.');
   return text;
@@ -179,7 +186,11 @@ function cellValue(cell,shared,counters){
   }
   error('Unsupported XLSX cell type or spreadsheet error. Save a values-only worksheet without errors and retry.');
 }
-const enabled=v=>v==='1'||v==='true';
+const enabled=v=>{
+  if(v===undefined||v==='0'||v==='false')return false;
+  if(v==='1'||v==='true')return true;
+  return wbError();
+};
 const coordinate=s=>{
   const m=/^([A-Z]{1,3})([1-9]\d{0,6})$/.exec(s??'');
   if(!m)wbError();
@@ -238,7 +249,7 @@ export async function readWorkbook(bytes,selected){
   }
   let rootRels,bookRels;
   const officeType=R+'/officeDocument';
-  for(const file of zip.names.filter(n=>n.endsWith('.rels'))){
+  for(const file of zip.names.filter(n=>/\.rels$/i.test(n))){
     const rels=relationships(await read(file,'Relationships',P),file,names);
     if(file==='_rels/.rels')rootRels=rels;
     else if(file==='xl/_rels/workbook.xml.rels')bookRels=rels;
@@ -265,7 +276,12 @@ export async function readWorkbook(bytes,selected){
   const strings=[...bookRels.values()].filter(r=>r.type===R+'/sharedStrings');
   if(strings.length>1)wbError();
   try{
-    const shared=strings.length?children(await read(strings[0].target,'sst',SS),'si').map(literal):[];
+    let shared=[];
+    if(strings.length){
+      const sst=await read(strings[0].target,'sst',SS);
+      if(sst.children.some(e=>e.uri!==SS||!['si','extLst'].includes(e.name)))wbError();
+      shared=children(sst,'si').map(literal);
+    }
     if(shared.length>250000)error('XLSX shared string limit exceeded.');
     return {sheets:safeSheets,index,...extract(await read(sheet.target,'worksheet',SS),shared)};
   }catch(e){return {sheets:safeSheets,index,issue:e.message};}
