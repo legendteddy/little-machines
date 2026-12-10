@@ -2,8 +2,9 @@
 """Draft for the protected PDF gate. Read-only: does not deploy anything."""
 from argparse import ArgumentParser
 from hashlib import sha256
+import json
+import runpy
 from pathlib import Path
-from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
@@ -11,20 +12,35 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise RuntimeError("Verification requires the canonical URL, not a redirect.")
 
-def compare(origin, candidate, source_map, loopback=False):
-    url = urlsplit(origin)
-    if url.netloc != "little-machines-651.pages.dev" and not (
-        loopback and url.hostname == "127.0.0.1" and url.port and url.scheme == "http"
-    ):
-        raise ValueError("Not a reviewed verification origin.")
-    if (url.scheme != "https" and not loopback) or url.path not in ("","/") or url.query or url.fragment:
-        raise ValueError("Supply the canonical HTTPS origin with no path, query or fragment.")
-    origin = origin.rstrip("/")
+def origin_policy(origin, loopback=False):
+    from re import fullmatch
+    if loopback:
+        match = fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})/?", origin)
+        if match and int(match[1]) <= 65535:
+            return origin.rstrip("/")
+        raise ValueError("Loopback verification requires an explicit local HTTP port.")
+    if origin not in ("https://little-machines-651.pages.dev", "https://little-machines-651.pages.dev/"):
+        raise ValueError("Verification requires the exact canonical HTTPS origin.")
+    return origin.rstrip("/")
+
+def compare(origin, candidate, source_map=None, loopback=False, revision=None):
+    origin = origin_policy(origin, loopback)
     assets = candidate / "converter" / "pdf-pages"
     for name in ("qpdf-core.wasm","pdf.min.mjs","pdf.worker.min.mjs","engine.worker.js","thumbnail.worker.mjs"):
         if not (assets / name).is_file():
             raise ValueError(f"Missing required local artifact: {name}")
     opener = build_opener(NoRedirect())
+    manifest_path=candidate/"licenses/pdf-release-manifest.json"
+    if manifest_path.is_file():
+        if not revision:
+            raise ValueError("An exact candidate SHA is required.")
+        runpy.run_path(str(Path(__file__).with_name("verify-source.py")))["verify"](candidate, revision)
+        manifest=json.loads(manifest_path.read_text(encoding="utf-8"))
+        source_map = ["licenses/"+n for n in manifest["source"]]
+        # Match the manifest and canonical commit notice in addition to the archive contents.
+        source_map += ["licenses/pdf-release-manifest.json","licenses/BUILD-SOURCE.txt"]
+    elif not loopback or revision:
+        raise ValueError("Complete candidate source manifest required.")
     for f in sorted(assets.iterdir()):
         private_loader = f.name == "prototype-assets.worker.js"
         local = f.read_bytes()
@@ -61,14 +77,16 @@ def compare(origin, candidate, source_map, loopback=False):
     if source_map:
         for relative in source_map:
             f = candidate / relative
-            if f.suffix != ".zip" or relative.startswith("/") or ".." in Path(relative).parts:
+            if f.suffix not in {".zip",".json",".txt"} or relative.startswith("/") or ".." in Path(relative).parts:
                 raise ValueError("Invalid source archive path")
-            with ZipFile(f) as archive:
-                if archive.testzip() is not None:
-                    raise ValueError(f"Failed source-package integrity: {relative}")
+            if f.suffix == ".zip":
+                with ZipFile(f) as archive:
+                    if archive.testzip() is not None:
+                        raise ValueError(f"Failed source-package integrity: {relative}")
             expected = f.read_bytes()
             with opener.open(Request(origin + "/" + relative,headers={"Accept-Encoding":"identity"}),timeout=20) as response:
-                if response.read(len(expected)+1) != expected:
+                if (response.status != 200 or response.headers.get("X-Content-Type-Options","").lower() != "nosniff"
+                    or response.read(len(expected)+1) != expected):
                     raise ValueError(f"Corresponding source differs: {relative}")
     elif not loopback:
         raise ValueError("No reviewed corresponding-source downloads supplied; fail closed.")
@@ -77,7 +95,7 @@ if __name__ == "__main__":
     p=ArgumentParser(description=__doc__)
     p.add_argument("origin")
     p.add_argument("candidate",type=Path)
-    p.add_argument("--source", action="append", default=[])
+    p.add_argument("--revision")
     p.add_argument("--loopback", action="store_true")
     a=p.parse_args()
-    compare(a.origin,a.candidate,a.source,a.loopback)
+    compare(a.origin,a.candidate,loopback=a.loopback,revision=a.revision)

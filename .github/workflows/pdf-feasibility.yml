@@ -1,8 +1,6 @@
 name: PDF engine feasibility (no deployment)
 on:
-  push:
-    branches: ['agents/pdf-utilities']
-    paths: ['experiments/pdf-feasibility/**', '.github/workflows/pdf-feasibility.yml']
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:

@@ -99,7 +99,7 @@ def assert_result(root, data, selection):
                                  "images": len(a.get_images()), "rgba_sha256": hashlib.sha256(px.samples).hexdigest()})
     return evidence
 
-def check_prototype(browser, base, root, engine_gate, screenshot_dir=None, route="prototype.html"):
+def check_prototype(browser, base, root, engine_gate, screenshot_dir=None, route="prototype.html", axe=None):
     page = browser.new_page(accept_downloads=True, viewport={"width": 1280, "height": 800})
     requested = []
     page.on("request", lambda request: requested.append((request.method, request.url)))
@@ -145,6 +145,12 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None, route
             assert page.evaluate("window.innerWidth") == width
             assert page.evaluate("document.documentElement.scrollWidth") == width
             page.screenshot(path=screenshot_dir / ("pdf-prototype-" + label + ".png"), full_page=True)
+            if axe:
+                if not page.evaluate("typeof axe !== 'undefined'"):
+                    page.evaluate(axe.read_text(encoding="utf-8"))
+                result = page.evaluate("""async()=>{const r=await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}});return {passes:r.passes.length,violations:r.violations.map(v=>[v.id,v.nodes.map(n=>n.target)]),incomplete:r.incomplete.map(v=>v.id)}}""")
+                assert not result["violations"], result
+                (screenshot_dir / ("accessibility-" + label + ".json")).write_text(json.dumps(result,indent=2)+"\n")
     for name, expected in (("annotated.pdf", "unsupported"), ("encrypted.pdf", "encrypted"),
                            ("bad.pdf", "damaged"), ("too-many-pages.pdf", "page count"),
                            ("large-index.pdf", "limit")):
@@ -155,22 +161,23 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None, route
     expect(banner).to_contain_text("size and file limits")
     expect(page.get_by_role("link", name="Download PDF")).to_be_hidden()
     # Hold the asset request, then cancel the actual job and retry from a fresh selection.
-    engine_gate.clear()
-    try:
+    if engine_gate is not None:
+        engine_gate.clear()
+        try:
+            chooser.set_input_files(root / "reportlab.pdf")
+            page.get_by_role("button",name="Cancel").click()
+            expect(banner).to_have_text("Cancelled. The original files were not changed.")
+        finally:
+            engine_gate.set()
         chooser.set_input_files(root / "reportlab.pdf")
-        page.get_by_role("button",name="Cancel").click()
-        expect(banner).to_have_text("Cancelled. The original files were not changed.")
-    finally:
-        engine_gate.set()
-    chooser.set_input_files(root / "reportlab.pdf")
-    expect(banner).to_have_text("PDF review ready.", timeout=13000)
+        expect(banner).to_have_text("PDF review ready.", timeout=13000)
     static = [route, "prototype.css", "prototype.mjs", "contract.mjs",
               "prototype-assets.worker.js", "qpdf-core.wasm", "engine.worker.js", "qpdf-core.js",
               "thumbnail.worker.mjs", *RENDERER]
     assert all(method == "GET" and url in {base + "/" + name for name in static}
                for method, url in requested if not url.startswith("blob:")), requested
     page.close()
-    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": True, "inputLimitRejected": True, "structuralIndexLimitRejected": True, "offscreenThumbnail": True}
+    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": engine_gate is not None, "inputLimitRejected": True, "structuralIndexLimitRejected": True, "offscreenThumbnail": True}
 
 
 def main():

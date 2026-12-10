@@ -77,3 +77,13 @@ test('rejects image declared sizes above the budget, unsupported filters and exc
   d.qpdf[0].maxobjectid = 900000;
   assert.throws(() => readStructure(d), /Object limit/);
 });
+
+
+test('Chromium non-tagged print may carry an orphan page index, never an actual structure tree', () => {
+  const d = plain();
+  objects(d)['obj:4 0 R'].value['/StructParents'] = 0;
+  objects(d)['obj:4 0 R'].value['/Tabs'] = '/S';
+  assert.equal(readStructure(d).pages.length, 2);
+  objects(d)['obj:1 0 R'].value['/StructTreeRoot'] = '7 0 R';
+  assert.throws(() => readStructure(d), /Interactive or unsupported/);
+});

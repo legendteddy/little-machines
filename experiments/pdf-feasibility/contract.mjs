@@ -20,7 +20,7 @@ const unsupportedKeys = new Set([
   '/AA', '/AF', '/AcroForm', '/Annots', '/Collection', '/Dest', '/Dests',
   '/EF', '/EmbeddedFiles', '/ImportData', '/JavaScript', '/JS', '/Movie',
   '/Names', '/OC', '/OCProperties', '/OpenAction', '/Outlines', '/PageLabels',
-  '/Perms', '/RichMedia', '/Sound', '/StructParent', '/StructParents',
+  '/Perms', '/PieceInfo', '/PresSteps', '/RichMedia', '/SeparationInfo', '/Sound', '/StructParent', '/StructParents', '/VP',
   '/StructTreeRoot', '/Threads', '/XFA'
 ]);
 const unsupportedNames = new Set([
@@ -73,13 +73,17 @@ export function readStructure(value, {preview = false} = {}) {
   if (get(pagesRoot).value?.['/Type'] !== '/Pages') failStructure();
   let remaining = limits.structureNodes, imagePixels = 0;
 
-  function scan(item, depth) {
+  function scan(item, depth, orphanPageIndex = false) {
     if (--remaining < 0 || depth > limits.depth) bad('Object graph exceeds the inspection limit.');
     if (Array.isArray(item)) {
       for (const part of item) scan(part, depth + 1);
     } else if (isObject(item)) {
       for (const [key, part] of Object.entries(item)) {
-        if (unsupportedKeys.has(key)) failUnsupported();
+        if (unsupportedKeys.has(key)) {
+          // Chromium can leave a page index when printing without a structure tree.
+          // A real tagged catalogue was already refused; only this orphan is inert.
+          if (!(orphanPageIndex && key === '/StructParents' && Number.isSafeInteger(part) && part >= 0)) failUnsupported();
+        }
         scan(part, depth + 1);
       }
     } else if (unsupportedNames.has(item)) {
@@ -105,7 +109,7 @@ export function readStructure(value, {preview = false} = {}) {
       }
       scan(dict, 0);
     } else if (Object.hasOwn(object, 'value')) {
-      scan(object.value, 0);
+      scan(object.value, 0, object.value?.['/Type'] === '/Page');
     } else {
       failStructure();
     }

@@ -26,10 +26,15 @@ jobs:
       - name: Verify explicit release request and exact source checkpoint
         run: |
           python3 - <<'PY'
-          import json, subprocess, re
+          import json, os, subprocess, re
           from pathlib import Path
           p=Path('experiments/product-preview/deploy-request.json')
-          approved=json.loads(p.read_text())['reviewed_candidate']
+          request=json.loads(p.read_text())
+          approved=request['reviewed_candidate']
+          pdf=request.get('pdf_utilities',False)
+          assert isinstance(pdf,bool),"PDF inclusion requires an explicit boolean option"
+          with open(os.environ['GITHUB_ENV'],'a') as env:
+              env.write('LM_DEPLOY_PDF='+('true' if pdf else 'false')+'\n')
           assert re.fullmatch('[0-9a-f]{40}',approved)
           assert subprocess.check_output(['git','rev-parse','HEAD^'],text=True).strip()==approved
           assert subprocess.check_output(['git','diff','--name-only','HEAD^','HEAD'],text=True).splitlines()==[str(p)]
@@ -60,10 +65,21 @@ jobs:
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/cad-reuse/hybrid-test.py /tmp/hybrid-qa --browser chromium --dwg
           /tmp/product-venv/bin/python experiments/converter-ui/test.py --browser chromium
+      - name: Prepare exact PDF dependencies only for a separately approved PDF release
+        if: env.LM_DEPLOY_PDF == 'true'
+        run: |
+          bash experiments/pdf-feasibility/prepare-approved-engines.sh /tmp/pdf-capped /tmp/pdf-renderer
+          /tmp/product-venv/bin/pip install --disable-pip-version-check PyMuPDF==1.26.6 pypdf==6.21.4 reportlab==4.4.9 psutil==7.2.2
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
       - name: Assemble and exercise actual static product
         run: |
           set -euo pipefail
-          python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
+          if [ "$LM_DEPLOY_PDF" = true ]; then
+            python3 experiments/pdf-feasibility/local-preview.py /tmp/little-machines-site --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --source-cache /tmp/pdf-upstream
+            /tmp/product-venv/bin/python experiments/pdf-feasibility/test-integration.py --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --site /tmp/little-machines-site --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+          else
+            python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
+          fi
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --table-matrix --include-json --evidence /tmp/candidate-table-evidence
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --workbook-matrix --skip-libreoffice --evidence /tmp/candidate-xlsx-evidence
@@ -93,6 +109,17 @@ jobs:
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/xlsx-import-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-xlsx-import-evidence
+      - name: Verify exact HTTPS PDF assets, corresponding source and actual downloads
+        if: env.LM_DEPLOY_PDF == 'true'
+        run: /tmp/product-venv/bin/python experiments/pdf-feasibility/protected-check.py https://little-machines-651.pages.dev /tmp/little-machines-site "$GITHUB_SHA" --screenshots /tmp/live-pdf-evidence
+      - name: Upload synthetic live PDF screenshots
+        if: env.LM_DEPLOY_PDF == 'true' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-pdf-evidence-${{ github.run_id }}
+          path: /tmp/live-pdf-evidence/*
+          retention-days: 14
+          if-no-files-found: warn
       - name: Upload live XLSX import synthetic evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

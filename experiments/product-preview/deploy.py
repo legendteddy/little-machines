@@ -15,6 +15,10 @@ def main(site,wrangler):
     account=os.environ.get("CLOUDFLARE_ACCOUNT_ID","")
     if not token or not re.fullmatch(r"[a-f0-9]{32}",account):
         raise SystemExit("Protected Cloudflare environment secrets missing or invalid. No upload attempted.")
+    assert not (site/"NOT-FOR-DEPLOYMENT.txt").exists(),"Lab-only build cannot be published"
+    if (site/"converter/pdf-pages/index.html").is_file():
+        assert os.environ.get("LM_DEPLOY_PDF")=="true","PDF release requires explicit approval"
+        assert (site/"licenses/pdf-release-manifest.json").is_file(),"PDF requires exact source manifest"
     assert (site/"licenses/BUILD-SOURCE.txt").is_file() and (site/"licenses/THIRD-PARTY-NOTICES.txt").is_file()
     assert (site/"404.html").is_file() and (site/"_headers").is_file()
     sha=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()

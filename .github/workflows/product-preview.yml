@@ -1,17 +1,17 @@
 name: Product preview (isolated)
 on:
   push:
-    branches: ['agents/product-preview']
+    branches: ['agents/product-preview', 'agents/pdf-utilities']
     paths-ignore: ['experiments/product-preview/deploy-request.json']
 permissions:
   contents: read
 concurrency:
-  group: little-machines-product-preview
+  group: little-machines-product-preview-${{ github.ref_name }}
   cancel-in-progress: true
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 32
+    timeout-minutes: 40
     env:
       CARGO_BUILD_JOBS: '2'
       PYTHONDONTWRITEBYTECODE: '1'
@@ -45,10 +45,24 @@ jobs:
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/cad-reuse/hybrid-test.py /tmp/hybrid-qa --browser chromium --dwg
           /tmp/product-venv/bin/python experiments/converter-ui/test.py --browser chromium
+      - name: Prepare pinned PDF tools for the unpublished candidate
+        if: github.ref_name == 'agents/pdf-utilities'
+        run: |
+          set -euo pipefail
+          bash experiments/pdf-feasibility/prepare-approved-engines.sh /tmp/pdf-capped /tmp/pdf-renderer
+          /tmp/product-venv/bin/pip install --disable-pip-version-check PyMuPDF==1.26.6 pypdf==6.21.4 reportlab==4.4.9 psutil==7.2.2
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+          node --test experiments/pdf-feasibility/contract.test.mjs
+          python3 experiments/pdf-feasibility/test-release-contract.py
       - name: Assemble and exercise actual static product
         run: |
           set -euo pipefail
-          python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
+          if [ "$GITHUB_REF_NAME" = agents/pdf-utilities ]; then
+            python3 experiments/pdf-feasibility/local-preview.py /tmp/little-machines-site --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --source-cache /tmp/pdf-upstream
+            python3 experiments/pdf-feasibility/verify-source.py /tmp/little-machines-site "$GITHUB_SHA"
+          else
+            python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
+          fi
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'No site deployment or engine artifact upload.'
@@ -120,4 +134,19 @@ jobs:
           name: product-ui-screenshots-${{ github.run_id }}
           path: /tmp/product-screenshots/*.png
           retention-days: 7
+          if-no-files-found: warn
+
+      - name: Independent PDF downloads and responsive integrated workspace
+        if: github.ref_name == 'agents/pdf-utilities' && !cancelled()
+        run: |
+          set -euo pipefail
+          /tmp/product-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --renderer /tmp/pdf-renderer --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence/matrix.json
+          /tmp/product-venv/bin/python experiments/pdf-feasibility/test-integration.py --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --site /tmp/little-machines-site --screenshots /tmp/pdf-evidence --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+      - name: Upload PDF qualification evidence only
+        if: github.ref_name == 'agents/pdf-utilities' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pdf-release-qualification-${{ github.run_id }}
+          path: /tmp/pdf-evidence/*
+          retention-days: 14
           if-no-files-found: warn

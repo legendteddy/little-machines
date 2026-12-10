@@ -132,7 +132,8 @@ function start(operation, page = null) {
     worker.onerror = () => fail('The browser could not finish this PDF job.');
     worker.onmessage = ({data}) => {
       if (id !== jobId) return;
-      if (data.error) return fail(data.error);
+      if (data.error) return fail(operation === 'preview' ?
+        'Preview unavailable. ' + data.error + ' You can still create the PDF.' : data.error);
       if (operation === 'preview' && data.preview instanceof ArrayBuffer) {
         worker.terminate();
         worker = new Worker(new URL('thumbnail.worker.mjs', workerBase), {type:'module'});

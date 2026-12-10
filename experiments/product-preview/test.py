@@ -81,9 +81,11 @@ def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
             assert key not in current
             current[key]=value
     expected_paths={"/","/converter/"}|({"/licenses/"} if (root/"licenses/index.html").is_file() else set())|{"/"+p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p.name!="_headers"}
+    if (root/"converter/pdf-pages/index.html").is_file():
+        expected_paths.add("/converter/pdf-pages/")
     assert set(rules)==expected_paths
     for path,headers in rules.items():
-        assert headers=={"Content-Security-Policy":CSP.replace("connect-src 'none'","connect-src 'self'") if path=="/cad-reuse/asset-loader.worker.mjs" else CSP,"X-Content-Type-Options":"nosniff"},path
+        assert headers=={"Content-Security-Policy":CSP.replace("connect-src 'none'","connect-src 'self'") if path in ("/cad-reuse/asset-loader.worker.mjs","/converter/pdf-pages/prototype-assets.worker.js") else CSP,"X-Content-Type-Options":"nosniff"},path
     if live_url:
         # Check the public canonical paths, never a cache-busting alternate URL.
         # A deployment can propagate asynchronously; require an entire exact sweep.
