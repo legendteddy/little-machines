@@ -51,3 +51,5 @@ After the first verified operations exist, evaluate a free-tier privacy-preservi
 - Applicable processing records report actual engine/settings, file identities, validation outcomes and limitations; test local-only export, schema conformance and reproducibility within documented deterministic scope.
 - For operations offering proactive corrections, test confirmed versus suspected errors, permitted versus consequential changes, original-file preservation, approval boundaries and correction reports; verify results independently where feasible.
 - Deployment and package publishing require approval; no indefinite recurring tasks.
+
+The cross-browser maturity milestone added no formats and qualified the existing raster/CAD development preview. See the [exact hosted and live evidence](IMPLEMENTATION-HANDOVER.md#cross-browser-maturity-current-verified-public-preview). Physical Apple Safari and mobile qualification remain open. If separately approved, evaluate UTF-8 CSV ↔ TSV as a smaller, independently verifiable conversion category before spreadsheets or PDF.
