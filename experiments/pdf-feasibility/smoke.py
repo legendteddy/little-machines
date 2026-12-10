@@ -99,11 +99,11 @@ def assert_result(root, data, selection):
                                  "images": len(a.get_images()), "rgba_sha256": hashlib.sha256(px.samples).hexdigest()})
     return evidence
 
-def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
+def check_prototype(browser, base, root, engine_gate, screenshot_dir=None, route="prototype.html"):
     page = browser.new_page(accept_downloads=True, viewport={"width": 1280, "height": 800})
     requested = []
     page.on("request", lambda request: requested.append((request.method, request.url)))
-    page.goto(base + "/prototype.html")
+    page.goto(base + "/" + route)
     assert page.locator("body").evaluate("(el) => getComputedStyle(el).marginTop") == "0px"
     chooser, banner = page.locator("#files"), page.get_by_role("status")
     chooser.set_input_files(root / "mupdf.pdf")
@@ -164,7 +164,7 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
         engine_gate.set()
     chooser.set_input_files(root / "reportlab.pdf")
     expect(banner).to_have_text("PDF review ready.", timeout=13000)
-    static = ["prototype.html", "prototype.css", "prototype.mjs", "contract.mjs",
+    static = [route, "prototype.css", "prototype.mjs", "contract.mjs",
               "prototype-assets.worker.js", "qpdf-core.wasm", "engine.worker.js", "qpdf-core.js",
               "thumbnail.worker.mjs", *RENDERER]
     assert all(method == "GET" and url in {base + "/" + name for name in static}

@@ -41,6 +41,8 @@ jobs:
         run: node --test experiments/pdf-feasibility/contract.test.mjs
       - name: Independently compare actual browser downloads
         run: /tmp/pdf-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --renderer /tmp/pdf-renderer --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence.json --screenshots /tmp/pdf-captures
+      - name: Verify local converter integration and lazy loading
+        run: /tmp/pdf-venv/bin/python experiments/pdf-feasibility/test-integration.py --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --screenshots /tmp/pdf-integrated
       - name: Upload feasibility evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -49,4 +51,5 @@ jobs:
           path: |
             /tmp/pdf-evidence.json
             /tmp/pdf-captures/*.png
+            /tmp/pdf-integrated/*.png
           retention-days: 14
