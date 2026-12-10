@@ -59,7 +59,7 @@ Runtime candidate `bdf8eee08f1a33ba697f106a3de914e669af5a2d` passed [hosted run 
 | firefox | 144.0.2 | 148 / 94 |
 | webkit | 26.0 | 79 / 75 |
 
-The later read-only asset/source gate was exercised on loopback; it is not invoked by the protected deployment workflow. Keep publication blocked pending full converter regression on the integrated build, release source/notice assembly, and broadened PDF resource, thumbnail fidelity and accessibility evidence. No actual Safari or physical-device qualification is claimed.
+At this checkpoint the asset/source gate was loopback-only. The later qualified and protected public release is recorded below. No actual Safari or physical-device qualification is claimed.
 
 ## Unpublished release candidate
 
@@ -77,8 +77,8 @@ The later read-only asset/source gate was exercised on loopback; it is not invok
 | firefox | 144.0.2 | 208 / 133 |
 | webkit | 26.0 | 95 / 88 |
 
-Public deployment remains prohibited without separate owner approval. The protected live-only verification must run against the actual HTTPS site after any separately approved upload.
+This qualification preceded owner approval and publication. Future deployments still require separate approval and live HTTPS validation.
 
-## Owner-authorised public PDF preview deployment (verification pending)
+## Public release status
 
-On 2026-12-10 the owner explicitly approved candidate `c87dc88aea5b9907258e7c81a576919125a893b5` for public development-preview deployment, preserving all existing limits, security and free-tier constraints; no main merge or stable promotion. `agents/product-preview` was fast-forwarded from `32cd0274a5aa3c49c6522ceba16080a28440657d` to the exact candidate; the one-file approval commit `636f5018e489853c610cef2c6ec7ea227b55ffe8` enables PDF utilities. [Protected deployment run 48547135974](https://github.com/legendteddy/little-machines/actions/runs/48547135974) passed the exact-source approval gate and was still running when this record was written. Publication and live validation are not yet confirmed; last verified public revision remains `25aab89ed9ab417c57c01e6645e7b1927a17485b`. Verify actual live downloads, all regression gates, source/asset integrity and HTTPS policies before accepting the new revision. The preceding unpublished sections are historical qualification records, not current deployment status. Actual Safari and physical device qualification remain open.
+The public development preview now serves the qualified PDF extract/merge workflow. See the [verified deployment, exact revision and live qualification evidence](../../docs/IMPLEMENTATION-HANDOVER.md#pdf-utilities-verified-public-preview). The feasibility and candidate sections above are historical records; the sandbox probe is not the published product.

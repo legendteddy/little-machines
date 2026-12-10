@@ -8,6 +8,12 @@ from pathlib import Path
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zipfile import ZipFile
 
+VERIFY_HEADERS = {
+    "User-Agent": "LittleMachines-Preview-Verification/1.0 (+https://github.com/legendteddy/little-machines)",
+    "Accept-Encoding": "identity",
+    "Cache-Control": "no-cache",
+}
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         raise RuntimeError("Verification requires the canonical URL, not a redirect.")
@@ -45,7 +51,7 @@ def compare(origin, candidate, source_map=None, loopback=False, revision=None):
         private_loader = f.name == "prototype-assets.worker.js"
         local = f.read_bytes()
         target = origin + "/converter/pdf-pages/" + ("" if f.name == "index.html" else f.name)
-        request = Request(target, headers={"Accept-Encoding":"identity","Cache-Control":"no-cache"})
+        request = Request(target, headers=VERIFY_HEADERS)
         with opener.open(request, timeout=20) as result:
             if result.status != 200 or result.headers.get("X-Content-Type-Options","").lower() != "nosniff":
                 raise ValueError(f"Invalid HTTPS policy: {target}")
@@ -84,7 +90,7 @@ def compare(origin, candidate, source_map=None, loopback=False, revision=None):
                     if archive.testzip() is not None:
                         raise ValueError(f"Failed source-package integrity: {relative}")
             expected = f.read_bytes()
-            with opener.open(Request(origin + "/" + relative,headers={"Accept-Encoding":"identity"}),timeout=20) as response:
+            with opener.open(Request(origin + "/" + relative,headers=VERIFY_HEADERS),timeout=20) as response:
                 if (response.status != 200 or response.headers.get("X-Content-Type-Options","").lower() != "nosniff"
                     or response.read(len(expected)+1) != expected):
                     raise ValueError(f"Corresponding source differs: {relative}")

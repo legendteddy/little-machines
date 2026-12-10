@@ -27,7 +27,7 @@ LIVE_HEADERS={
 }
 
 def require_exact_sweep(scan,pause=time.sleep):
-    """Retry byte mismatches only; a whole sweep must pass, without accumulated successes."""
+    """Retry exact-asset availability/byte mismatches; require a whole clean sweep."""
     for attempt in range(1,4):
         mismatches=scan()
         if not mismatches:
@@ -37,6 +37,17 @@ def require_exact_sweep(scan,pause=time.sleep):
             raise AssertionError(("Persistent live asset mismatch",mismatches))
         print("LIVE ASSET SWEEP RETRY "+str(attempt),flush=True)
         pause(8*attempt)
+
+def open_expected_asset(path, request):
+    """Only a missing expected path can represent an edge not yet updated."""
+    try:
+        return request()
+    except HTTPError as error:
+        ray=error.headers.get("CF-Ray")
+        if error.code == 404:
+            print("LIVE ASSET MISSING "+json.dumps({"path":path,"http":404,"cf_ray":ray}),flush=True)
+            return None
+        raise AssertionError((path,error.code,ray)) from error
 
 def check_retry_policy():
     # Exercise transient mismatch recovery, persistent failure, and immediate security failure.
@@ -63,6 +74,27 @@ def check_retry_policy():
         assert str(error)=="Policy mismatch"
     else:
         raise AssertionError("Security failure was accepted")
+    def probe_asset_status(codes):
+        from email.message import Message
+        observed=[]
+        waits=[]
+        path="/converter/pdf-pages/contract.mjs"
+        def request():
+            code=next(codes)
+            observed.append(code)
+            if code != 200:
+                raise HTTPError(path,code,"synthetic edge response",Message(),None)
+            return object()
+        require_exact_sweep(lambda: [path] if open_expected_asset(path,request) is None else [],waits.append)
+        return observed,waits
+    assert probe_asset_status(iter((404,404,200))) == ([404,404,200],[8,16])
+    for codes,expected in (((404,404,404),"Persistent live asset mismatch"),((403,),403)):
+        try:
+            probe_asset_status(iter(codes))
+        except AssertionError as error:
+            assert expected in error.args[0],error
+        else:
+            raise AssertionError("Unexpected acceptance of missing or forbidden asset.")
     print("LIVE RETRY POLICY SELF-TEST PASSED",flush=True)
 
 def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
@@ -103,10 +135,10 @@ def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
                 remaining=deadline-time.monotonic()
                 assert remaining>0,"Live asset scan exceeded its deadline"
                 req=Request(live_url+path,headers=LIVE_HEADERS)
-                try:
-                    response=urlopen(req,timeout=min(30,remaining))
-                except HTTPError as e:
-                    raise AssertionError((path,e.code,e.headers.get("CF-Ray"))) from e
+                response=open_expected_asset(path,lambda: urlopen(req,timeout=min(30,remaining)))
+                if response is None:
+                    mismatches.append(path)
+                    continue
                 with response as res:
                     # Security policies, origin and MIME types always fail immediately.
                     assert res.status==200 and res.geturl()==live_url+path,(path,res.status,res.geturl())

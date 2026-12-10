@@ -27,7 +27,39 @@ def download(url,path):
         data=r.read(4*1024*1024+1)
     assert 0<len(data)<=4*1024*1024,url
     path.write_bytes(data)
+def write_registry_zip(path, archives):
+    """Package immutable crate bytes without fetching host metadata."""
+    with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_STORED) as z:
+        for archive in sorted(archives,key=lambda p:p.name):
+            entry=zipfile.ZipInfo(archive.name,date_time=(1980,1,1,0,0,0))
+            entry.create_system=3
+            entry.external_attr=0o100644 << 16
+            entry.compress_type=zipfile.ZIP_STORED
+            with archive.open("rb") as source,z.open(entry,"w") as dest:
+                shutil.copyfileobj(source,dest)
+
+def check_registry_zip():
+    # Local cache download times and modes must not affect a public checksum.
+    with tempfile.TemporaryDirectory() as d:
+        root=Path(d)
+        crates=[root/"a-1.crate",root/"b-1.crate"]
+        for crate in crates:
+            crate.write_bytes(crate.name.encode("ascii"))
+            os.utime(crate,(1700000000,1700000000))
+        a,b=root/"a.zip",root/"b.zip"
+        write_registry_zip(a,crates)
+        for crate in crates:
+            os.utime(crate,(1800000000,1800000000))
+            crate.chmod(0o600)
+        write_registry_zip(b,reversed(crates))
+        assert a.read_bytes()==b.read_bytes(),"Nonreproducible registry ZIP"
+        with zipfile.ZipFile(a) as z:
+            assert z.testzip() is None
+            assert z.namelist()==[crate.name for crate in crates]
+            assert all(z.read(crate.name)==crate.read_bytes() for crate in crates)
+
 def package(dest):
+    check_registry_zip()
     dest.mkdir()
     approved=json.loads((HERE/"reviewed-dependencies.json").read_text())
     packages={}
@@ -139,8 +171,7 @@ def package(dest):
             if size+n>20*1024*1024:groups.append([]);size=0
             groups[-1].append(archive);size+=n
         for i,group in enumerate(groups,1):
-            with zipfile.ZipFile(dest/f"registry-source-{i:02}.zip","w",compression=zipfile.ZIP_STORED) as z:
-                for archive in group:z.write(archive,archive.name)
+            write_registry_zip(dest/f"registry-source-{i:02}.zip",group)
         # The standard toolchain is not bundled. Retain its upstream copyright and licence
         # terms, and give exact equivalent source access for the linked Rust standard library.
         for name in ("LICENSE-MIT","LICENSE-APACHE","COPYRIGHT"):
