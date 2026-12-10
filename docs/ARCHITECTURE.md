@@ -86,6 +86,6 @@ The delimited route recognises only comma/tab UTF-8 text, asks for a delimiter w
 
 The verified tabular JSON preview uses bounded arrays of string arrays and rejects objects/non-string cells before token decoding. It inherits queue, worker, ZIP and limits without changing CAD or raster. See the [contract](IMPLEMENTATION-HANDOVER.md#tabular-json-verified-public-preview).
 
-### XLSX candidate boundary
+### XLSX preview boundary
 
-Optional workbook export imports a 4.7 kB writer in the existing network-denied table worker. It emits one inline-text worksheet and uses five immutable internal package paths via a separated STORE ZIP entry point. Normal mixed ZIP paths stay flat and bounded. See [fidelity, archive rules and independent evidence](IMPLEMENTATION-HANDOVER.md#xlsx-export-candidate-not-deployed). No workbook import, formulas, styles, external links, or production registration are in scope.
+Optional workbook export imports a 4.7 kB writer in the existing network-denied table worker. It emits one inline-text worksheet and uses five immutable internal package paths via a separated STORE ZIP entry point. Normal mixed ZIP paths stay flat and bounded. See [fidelity, archive rules and independent evidence](IMPLEMENTATION-HANDOVER.md#xlsx-export-verified-public-preview). No workbook import, formulas, styles, external links, or production registration are in scope.
