@@ -85,3 +85,7 @@ Browser compatibility and measured colour behaviour are recorded in the [cross-b
 The delimited route recognises only comma/tab UTF-8 text, asks for a delimiter when structure is ambiguous, and reuses the bounded queue and ZIP. Serial inspection and active conversion run in network-denied workers. Each value and record is checked against reparsed output; preview fields are inert text, and spreadsheet formula indicators are warnings, not transformations. [Dialect, evidence and limits](IMPLEMENTATION-HANDOVER.md#structured-data-live-csv-and-tsv). The live release uses the existing protected preview workflow.
 
 The verified tabular JSON preview uses bounded arrays of string arrays and rejects objects/non-string cells before token decoding. It inherits queue, worker, ZIP and limits without changing CAD or raster. See the [contract](IMPLEMENTATION-HANDOVER.md#tabular-json-verified-public-preview).
+
+### XLSX candidate boundary
+
+Optional workbook export imports a 4.7 kB writer in the existing network-denied table worker. It emits one inline-text worksheet and uses five immutable internal package paths via a separated STORE ZIP entry point. Normal mixed ZIP paths stay flat and bounded. See [fidelity, archive rules and independent evidence](IMPLEMENTATION-HANDOVER.md#xlsx-export-candidate-not-deployed). No workbook import, formulas, styles, external links, or production registration are in scope.
