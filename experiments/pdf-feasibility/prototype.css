@@ -21,3 +21,22 @@ button:not(:disabled):hover,a[download]:hover{background:#dceaf8}
 [hidden]{display:none!important}
 
 #thumbnail{display:block;max-width:100%;height:auto;border:1px solid #a9b8c7}
+
+/* Match the converter hierarchy without loading a second stylesheet. */
+:root{font:15px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172431;background:#f2f4f6}
+main{width:min(100% - 32px,790px);padding:0 0 32px}
+header{padding:0 0 2px}header p{color:#516071;margin:.35rem 0 .75rem}
+h1{font-size:clamp(26px,3vw,32px);letter-spacing:-.04em;font-weight:720}
+.masthead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid #d4dce4}
+.brand{font-size:18px;font-weight:760;letter-spacing:-.035em;color:#172431;text-decoration:none}
+.badge{font-size:12px;font-weight:620;color:#435468;border:1px solid #d4dce4;border-radius:4px;padding:3px 8px;background:#fff}
+.tool-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.tool-nav a{display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid #d4dce4;border-radius:6px;text-decoration:none;font-size:13px;font-weight:650;color:#1456a9;background:#fff}
+.tool-nav a:hover{background:#edf3fb}
+.tool-nav a[aria-current=page]{color:#154b91;background:#e8f0fc;border-color:#9aafd0}
+section{border-color:#d4dce4;border-radius:8px;margin-block:12px}
+button.primary:not(:disabled),a.primary{background:#1456b7;color:#fff;border-color:#1456b7}
+button.primary:not(:disabled):hover,a.primary:hover{background:#0d4293}
+#pages[aria-invalid=true]{border-color:#a8392c}
+#status:not(:empty){padding:8px 10px;border-radius:4px;background:#edf3fb;color:#263c55;margin-bottom:0}
+#status[data-state=error]{background:#fff3f1;color:#8b2c23}

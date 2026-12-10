@@ -3,7 +3,30 @@ import {limits, pageSelection} from './contract.mjs';
 const get = name => document.getElementById(name);
 const workerBase = new URL('.', import.meta.url);
 let docs = [], jobId = 0, worker, timer, loader, busy = false, outputUrl, previewUrl, reviewed = false;
-const status = text => { get('status').textContent = text; };
+let engineAsset, rejectLoad;
+const status = (text, state = 'info') => {
+  const node = get('status');
+  node.dataset.state = state;
+  if (node.textContent !== text) node.textContent = text;
+};
+
+function loadEngine() {
+  if (engineAsset) return Promise.resolve(engineAsset.slice(0));
+  return new Promise((resolve, reject) => {
+    loader = new Worker(new URL('prototype-assets.worker.js', workerBase));
+    rejectLoad = reject;
+    loader.onerror = loader.onmessageerror = () => reject(Error('The PDF engine could not load.'));
+    loader.onmessage = ({data}) => {
+      const bytes = data?.wasm;
+      if (!(bytes instanceof ArrayBuffer) || !bytes.byteLength || bytes.byteLength > 3 * 1024 * 1024)
+        return reject(Error('The PDF engine could not load.'));
+      // Cache only immutable engine bytes for this page. The asset worker never
+      // receives a document, and each job gets a transferable copy.
+      engineAsset = bytes;
+      resolve(engineAsset.slice(0));
+    };
+  });
+}
 
 function clearDownload() {
   if (outputUrl) URL.revokeObjectURL(outputUrl);
@@ -25,6 +48,8 @@ function stop() {
   timer = null;
   worker?.terminate();
   loader?.terminate();
+  rejectLoad?.(Error('Cancelled.'));
+  rejectLoad = null;
   worker = loader = null;
   busy = false;
 }
@@ -77,7 +102,7 @@ function redraw(focus = null) {
   get('omission').hidden = !docs.some(d => d.info?.metadataOmitted);
   const geometry = get('geometry');
   geometry.replaceChildren();
-  let valid = false;
+  let valid = false, issue = '';
   try {
     const pages = plan();
     valid = true;
@@ -94,13 +119,16 @@ function redraw(focus = null) {
       geometry.append(li);
     }
   } catch (e) {
-    get('page-count').textContent = reviewed ? e.message : '';
+    issue = reviewed ? e.message : '';
+    get('page-count').textContent = issue;
   }
   get('start').disabled = !valid || busy;
   get('preview-page').disabled = !valid || busy;
   get('cancel').disabled = !busy;
   get('mode').disabled = busy;
   get('pages').disabled = busy;
+  get('pages').setAttribute('aria-invalid', String(Boolean(issue) && get('mode').value === 'extract'));
+  return issue;
 }
 
 function start(operation, page = null) {
@@ -115,19 +143,15 @@ function start(operation, page = null) {
     if (id !== jobId) return;
     stop();
     redraw();
-    status(message);
+    status(message, 'error');
   };
   timer = setTimeout(() => fail('The PDF job exceeded the 12-second limit.'), 12000);
-  const engine = new Promise((resolve, reject) => {
-    loader = new Worker(new URL('prototype-assets.worker.js', workerBase));
-    loader.onerror = () => reject(Error('The PDF engine could not load.'));
-    loader.onmessage = ({data}) => data.wasm instanceof ArrayBuffer ?
-      resolve(data.wasm) : reject(Error('The PDF engine could not load.'));
-  });
+  const engine = loadEngine();
   Promise.all([engine, Promise.all(sources.map(file => file.arrayBuffer()))]).then(([wasm, files]) => {
     if (id !== jobId) return;
     loader?.terminate();
     loader = null;
+    rejectLoad = null;
     worker = new Worker(new URL('engine.worker.js', workerBase));
     worker.onerror = () => fail('The browser could not finish this PDF job.');
     worker.onmessage = ({data}) => {
@@ -196,8 +220,17 @@ get('files').addEventListener('change', event => {
   if (docs.length) start('inspect');
   else { redraw(); status('No files selected.'); }
 });
-get('mode').addEventListener('change', () => { clearDownload(); clearPreview(); redraw(); });
-get('pages').addEventListener('input', () => { clearDownload(); clearPreview(); redraw(); });
+function updateOutputSettings() {
+  const changedOutput = Boolean(outputUrl || previewUrl);
+  clearDownload();
+  clearPreview();
+  const issue = redraw();
+  if (issue) status(issue, 'error');
+  else if (reviewed && (changedOutput || get('status').dataset.state === 'error'))
+    status('Settings updated. Create a PDF to download the new selection.');
+}
+get('mode').addEventListener('change', updateOutputSettings);
+get('pages').addEventListener('input', updateOutputSettings);
 get('preview-page').addEventListener('click', () => {
   try { start('preview', plan()[0].number); }
   catch (e) { status(e.message); }
@@ -217,4 +250,4 @@ get('cancel').addEventListener('click', () => {
   redraw();
   status('Cancelled. The original files were not changed.');
 });
-window.addEventListener('pagehide', () => { stop(); clearDownload(); clearPreview(); });
+window.addEventListener('pagehide', () => { stop(); engineAsset = null; clearDownload(); clearPreview(); });

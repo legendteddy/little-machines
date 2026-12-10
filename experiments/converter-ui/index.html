@@ -14,7 +14,7 @@
       <a class="brand" href="../" aria-label="Little Machines home">Little Machines</a>
       <span class="badge">Development preview</span>
     </header>
-    <div class="tool-heading"><div><p class="eyebrow">IMAGES / CAD / TABLES</p><h1>File Converter</h1><p class="intro">Convert images and tables, or inspect and export drawings.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
+    <div class="tool-heading"><div><p class="eyebrow">IMAGES / CAD / TABLES</p><h1>File Converter</h1><p class="intro">Convert images, spreadsheets and text tables. Inspect and export drawings in CAD Lab.</p></div><p class="privacy"><span aria-hidden="true">●</span> Files stay on your device</p></div>
 
     <div class="modes" role="group" aria-label="Conversion workspace">
       <button id="quick" aria-pressed="true" disabled>Quick Convert</button>
@@ -32,11 +32,12 @@
           <button type="button" id="sample" class="sample-action" disabled>Try a sample drawing</button>
         </div>
         <div class="routing">
-          <h3 id="routing-title">Smart Mode</h3>
+          <h3 id="routing-title">Conversion options</h3>
           <label class="check-label"><input id="allow-lab" type="checkbox" disabled> Choose laboratory targets manually</label>
           <p id="routing-description">Formats are detected from contents. Images have suggested targets. CAD Lab requires manual approval.</p>
         </div>
         <p class="note" id="intake-note" role="status"></p>
+        <button type="button" id="use-batch" hidden>Switch to Batch workspace</button>
         <div id="queue-section" hidden>
           <div class="queue-heading"><h3 id="queue-title">File</h3><p class="note" id="queue-count">0 files · 0 complete</p></div>
           <ul id="jobs" aria-label="Conversion queue"></ul>
@@ -55,7 +56,7 @@
 
       <section class="panel inspection" aria-labelledby="details-heading">
         <h2 id="details-heading" tabindex="-1">Review &amp; output</h2>
-        <div id="empty" class="empty"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 15l3-4 5 6H8z"/></svg><h3>Review a file</h3><p class="note">Add PNG, JPEG, WebP or a CAD file to review available outputs.</p></div>
+        <div id="empty" class="empty"><svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M5 3h10l4 4v14H5zM15 3v5h4M8 15l3-4 5 6H8z"/></svg><h3>Review a file</h3><p class="note">Add an image, spreadsheet, text table or drawing to see compatible outputs.</p></div>
         <div id="details" hidden>
           <button id="back-to-file" type="button">Back to selected file</button>
           <h3 id="selected-name"></h3>

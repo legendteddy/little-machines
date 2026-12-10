@@ -151,3 +151,12 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-
 @media(max-width:480px){#data-settings summary{min-height:44px}}
 
 #data-preview tr>:first-child{min-width:64px;white-space:nowrap;width:1%}
+
+/* Tool navigation is shared by the integrated converter routes, not the CAD Lab gate. */
+.tool-nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}
+.tool-nav a{display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:6px;text-decoration:none;font-size:13px;font-weight:650;background:var(--surface)}
+.tool-nav a:hover{background:var(--soft)}
+.tool-nav a[aria-current=page]{color:#154b91;background:#e8f0fc;border-color:#9aafd0}
+#use-batch{margin-bottom:12px}
+.app-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.app-actions .primary{min-height:44px}

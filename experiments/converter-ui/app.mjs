@@ -67,7 +67,12 @@ const outputLabel=job=>job.data?dataLabel(job.result.format):labels[job.result.f
 const tableTargets=f=>f==='csv'?['tsv','json','xlsx']:f==='tsv'?['csv','json','xlsx']:f==='json'?['csv','tsv','xlsx']:f==='xlsx'?['csv','tsv','json']:[];
 const xlsxWarning='One worksheet of literal text. No formulas, formatting or automatic number/date conversion. Empty and missing cells may look alike.';
 const spreadsheetWarning='Cell text stays unchanged. Import columns as text in your spreadsheet; opening directly may evaluate formulas or reinterpret values.';
-const status = message => { element('status').textContent = message; };
+const status = message => { const node=element('status'); if (node.textContent !== message) node.textContent = message; };
+const intakeNote=element('intake-note'), useBatch=element('use-batch');
+function reportIntake(message='',batch=false){
+  intakeNote.textContent=message;
+  useBatch.hidden=!batch;
+}
 const eligibleRoutes=(job,includeLab)=>job.raster
   ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
   : job.data ? (job.hasTargets?tableTargets(job.format).map(target=>({id:'table-'+target,target,
@@ -281,8 +286,14 @@ function classifyData(job,sheet){
       }catch{fail('Unable to inspect this file in a local worker.');}
     });
   };
-  const task=dataScan.then(scan);
-  dataScan=task.catch(()=>{});
+  const task=dataScan.then(scan).catch(()=>{
+    if(!jobs.includes(job))return;
+    job.state='failed';
+    job.message='Unable to read the local file. Add it again from a location you can access.';
+    job.sheetPending=undefined;
+    syncControls();
+  });
+  dataScan=task;
   return task;
 }
 function setDataFormat(job,format){
@@ -619,6 +630,7 @@ function syncControls() {
 
 function chooseMode(useWorkspace) {
   workspace = useWorkspace;
+  reportIntake();
   element('quick').setAttribute('aria-pressed', String(!workspace));
   element('workspace').setAttribute('aria-pressed', String(workspace));
   source.multiple = workspace;
@@ -932,7 +944,11 @@ async function intake(files){
   const epoch=++intakeEpoch;
   if(source.disabled){if(!initialised)status('Preparing converter. Add files when ready.');return;}
   const skipped = [];
-  if(!workspace&&files.length>1){files=files.slice(0,1);skipped.push('Quick Convert accepts one file. Use Batch workspace for batches.');}
+  if(!workspace&&files.length>1){
+    reportIntake('Quick Convert accepts one file. No files were changed. Switch to Batch workspace, then add the files again.',true);
+    return;
+  }
+  reportIntake();
   let total = jobs.reduce((sum, job) => sum + job.file.size, 0);
   for (const file of files) {
     if ((!file.size&&!dataFile(file)&&!jsonFile(file)) || file.size > RASTER_INPUT) {
@@ -959,7 +975,7 @@ async function intake(files){
       void add(file);
     }
   }
-  element('intake-note').textContent = skipped.slice(0, 3).join(' ');
+  reportIntake(skipped.slice(0, 3).join(' '));
   if (files.length > 0 && jobs.length > 0) status('Review the detected formats and choose targets.');
 }
 source.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat&&!source.disabled){e.preventDefault();source.click();}});
@@ -1064,8 +1080,9 @@ zipButton.addEventListener('click',async()=>{
 });
 element('quick').onclick = () => chooseMode(false);
 element('workspace').onclick = () => chooseMode(true);
+useBatch.onclick = () => { chooseMode(true); source.focus(); };
 allowLab.onchange = () => {
-  element('routing-title').textContent = allowLab.checked ? 'Manual laboratory routing' : 'Smart Mode';
+  element('routing-title').textContent = allowLab.checked ? 'Manual laboratory routing' : 'Conversion options';
   syncControls();
 };
 convertButton.onclick = () => {

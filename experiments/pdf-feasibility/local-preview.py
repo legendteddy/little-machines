@@ -33,16 +33,32 @@ def assemble(parent, engine, renderer, source_cache=None):
     for name in ("prototype.css", "prototype.mjs", "prototype-assets.worker.js", "engine.worker.js",
                  "contract.mjs", "thumbnail.worker.mjs"):
         shutil.copyfile(HERE / name, root / name)
+    def tool_nav(converter, pdf, current):
+        links = []
+        for label, href in (("File Converter", converter), ("PDF pages", pdf)):
+            active = ' aria-current="page"' if current == label else ''
+            links.append(f'<a href="{href}"{active}>{label}</a>')
+        return '<nav class="tool-nav" aria-label="Converter tools">' + "".join(links) + '</nav>'
+
     standalone = (HERE / "prototype.html").read_text(encoding="utf-8")
-    integrated = standalone.replace('<header><p>Little Machines · Unpublished engineering prototype</p><h1>PDF pages</h1>',
-        '<header><p><a href="../">File Converter</a> / PDF pages</p><h1>PDF pages</h1>')
+    marker = '<header><p>Little Machines · Unpublished engineering prototype</p><h1>PDF pages</h1>'
+    if standalone.count(marker) != 1:
+        raise ValueError("PDF header entry point changed; review navigation.")
+    integrated = standalone.replace(marker,
+        '<div class="masthead"><a class="brand" href="../../">Little Machines</a><span class="badge">Development preview</span></div>'
+        + tool_nav("../", "./", "PDF pages") + '<header><h1>PDF pages</h1>')
     (root / "index.html").write_text(integrated, encoding="utf-8")
-    home = parent / "converter" / "index.html"
-    text = home.read_text(encoding="utf-8")
+    converter = parent / "converter" / "index.html"
+    text = converter.read_text(encoding="utf-8")
     marker = '<div class="modes" role="group" aria-label="Conversion workspace">'
     if text.count(marker) != 1:
         raise ValueError("Converter mode entry point changed; review integration.")
-    home.write_text(text.replace(marker, '<p class="note"><a href="./pdf-pages/">PDF pages</a> · extract and merge</p>\n    ' + marker), encoding="utf-8")
+    converter.write_text(text.replace(marker, tool_nav("./", "./pdf-pages/", "File Converter") + '\n    ' + marker), encoding="utf-8")
+    landing = parent / "index.html"
+    text = landing.read_text(encoding="utf-8")
+    if text.count("<!-- pdf-entry -->") != 1:
+        raise ValueError("Application entry point changed; review integration.")
+    landing.write_text(text.replace("<!-- pdf-entry -->", '<a class="primary" href="converter/pdf-pages/">Open PDF pages</a>'), encoding="utf-8")
     if source_cache is not None:
         runpy.run_path(str(HERE/"pdf-sources.py"))["pack"](parent, source_cache)
     # The test server must apply these exact policy rules, including the

@@ -1,7 +1,7 @@
 name: Product preview (isolated)
 on:
   push:
-    branches: ['agents/product-preview', 'agents/pdf-utilities']
+    branches: ['agents/product-preview', 'agents/pdf-utilities', 'agents/product-usability']
     paths-ignore: ['experiments/product-preview/deploy-request.json']
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
           /tmp/product-venv/bin/python experiments/cad-reuse/hybrid-test.py /tmp/hybrid-qa --browser chromium --dwg
           /tmp/product-venv/bin/python experiments/converter-ui/test.py --browser chromium
       - name: Prepare pinned PDF tools for the unpublished candidate
-        if: github.ref_name == 'agents/pdf-utilities'
+        if: github.ref_name == 'agents/pdf-utilities' || github.ref_name == 'agents/product-usability'
         run: |
           set -euo pipefail
           bash experiments/pdf-feasibility/prepare-approved-engines.sh /tmp/pdf-capped /tmp/pdf-renderer
@@ -57,7 +57,7 @@ jobs:
       - name: Assemble and exercise actual static product
         run: |
           set -euo pipefail
-          if [ "$GITHUB_REF_NAME" = agents/pdf-utilities ]; then
+          if [ "$GITHUB_REF_NAME" = agents/pdf-utilities ] || [ "$GITHUB_REF_NAME" = agents/product-usability ]; then
             python3 experiments/pdf-feasibility/local-preview.py /tmp/little-machines-site --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --source-cache /tmp/pdf-upstream
             python3 experiments/pdf-feasibility/verify-source.py /tmp/little-machines-site "$GITHUB_SHA"
           else
@@ -136,14 +136,33 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+      - name: Before and after actual workflows, responsiveness and lazy asset use
+        if: github.ref_name == 'agents/product-usability'
+        run: |
+          set -euo pipefail
+          baseline=636f5018e489853c610cef2c6ec7ea227b55ffe8
+          git fetch --depth=1 origin "$baseline"
+          git worktree add --detach /tmp/little-machines-live-baseline "$baseline"
+          cp -R experiments/cad-reuse/dist /tmp/little-machines-live-baseline/experiments/cad-reuse/dist
+          python3 /tmp/little-machines-live-baseline/experiments/pdf-feasibility/local-preview.py /tmp/little-machines-before --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer
+          /tmp/product-venv/bin/python experiments/product-preview/usability-check.py /tmp/little-machines-before /tmp/little-machines-site --evidence /tmp/usability-evidence --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+      - name: Upload paired usability screenshots and measurements
+        if: github.ref_name == 'agents/product-usability' && !cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: paired-usability-evidence-${{ github.run_id }}
+          path: /tmp/usability-evidence
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Independent PDF downloads and responsive integrated workspace
-        if: github.ref_name == 'agents/pdf-utilities' && !cancelled()
+        if: (github.ref_name == 'agents/pdf-utilities' || github.ref_name == 'agents/product-usability') && !cancelled()
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --renderer /tmp/pdf-renderer --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence/matrix.json
           /tmp/product-venv/bin/python experiments/pdf-feasibility/test-integration.py --engine /tmp/pdf-capped --renderer /tmp/pdf-renderer --site /tmp/little-machines-site --screenshots /tmp/pdf-evidence --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
       - name: Upload PDF qualification evidence only
-        if: github.ref_name == 'agents/pdf-utilities' && !cancelled()
+        if: (github.ref_name == 'agents/pdf-utilities' || github.ref_name == 'agents/product-usability') && !cancelled()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: pdf-release-qualification-${{ github.run_id }}
