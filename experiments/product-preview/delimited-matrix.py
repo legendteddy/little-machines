@@ -127,7 +127,11 @@ def run(origin, flavor, output):
                     expect(grid).to_be_focused()
                     assert grid.evaluate("e=>e.scrollWidth>e.clientWidth")
                     page.keyboard.press("ArrowRight")
-                    page.wait_for_function("document.querySelector('#data-table-wrap').scrollLeft>0")
+                    # Use the locator's isolated evaluation, not wait_for_function's string eval.
+                    for _ in range(30):
+                        if grid.evaluate("e=>e.scrollLeft")>0:break
+                        time.sleep(.03)
+                    assert grid.evaluate("e=>e.scrollLeft")>0,"ArrowRight did not scroll the focused preview"
                     grid.evaluate("e=>e.scrollLeft=0")
                     page.locator("#details-heading").focus()
                     page.evaluate("window.scrollTo(0,0)")
