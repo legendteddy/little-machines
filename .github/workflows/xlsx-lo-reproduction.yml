@@ -1,90 +1,32 @@
-name: Unpublished LibreOffice XLSX reproduction
+name: Unpublished LibreOffice XLSX qualification
 on:
   push:
     branches: ['agents/xlsx-import-lo-diagnostic']
 permissions:
   contents: read
 jobs:
-  reproduce:
+  qualify:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Recreate the exact synthetic producer case
+      - name: Verify LibreOffice failure and all three real values-only downloads
         run: |
           set -euo pipefail
-          mkdir -p /tmp/xlsx-lo-repro/libreoffice
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libreoffice-calc=4:24.2.7-0ubuntu0.24.04.7
-          libreoffice --version
           python3 -m venv /tmp/lo-venv
           /tmp/lo-venv/bin/pip install -q XlsxWriter==3.2.9 openpyxl==3.1.5 ezdxf==1.4.4 Pillow==12.1.1 playwright==1.57.0
-          /tmp/lo-venv/bin/python - <<'PY'
-          import runpy
-          from pathlib import Path
-          runpy.run_path('experiments/product-preview/xlsx-import-matrix.py')['fixtures'](Path('/tmp/xlsx-lo-repro'))
-          PY
-          libreoffice -env:UserInstallation=file:///tmp/xlsx-lo-repro/profile --headless --convert-to 'xlsx:Calc MS Excel 2007 XML' --outdir /tmp/xlsx-lo-repro/libreoffice /tmp/xlsx-lo-repro/shared.xlsx
-          sha256sum /tmp/xlsx-lo-repro/libreoffice/shared.xlsx
-          /tmp/lo-venv/bin/python - <<'PY' | tee /tmp/xlsx-lo-repro/structure.txt
-          from pathlib import Path
-          from zipfile import ZipFile
-          from xml.etree import ElementTree as ET
-          path=Path('/tmp/xlsx-lo-repro/libreoffice/shared.xlsx')
-          with ZipFile(path) as z:
-              print('zip CRC:', z.testzip())
-              for n in z.infolist():
-                  print(n.filename,n.flag_bits,n.compress_type,n.file_size,n.compress_size,n.header_offset)
-                  if n.filename.endswith('.rels') or n.filename in ['[Content_Types].xml','xl/workbook.xml','xl/worksheets/sheet1.xml']:
-                      d=z.read(n.filename)
-                      ET.fromstring(d)
-                      print(d.decode()[:7500])
-          PY
-          node --input-type=module - <<'JS' | tee /tmp/xlsx-lo-repro/reader.txt
-          import {readFile} from 'node:fs/promises';
-          import {readWorkbook} from './experiments/converter-ui/xlsx-import.mjs';
-          try {
-            const result=await readWorkbook(await readFile('/tmp/xlsx-lo-repro/libreoffice/shared.xlsx'));
-            console.log(JSON.stringify(result));
-          } catch (e) {
-            console.log(e.stack);
-          }
-          JS
-      - name: Capture the actual application rejection and viewport
-        run: |
-          set -euo pipefail
           /tmp/lo-venv/bin/playwright install --with-deps chromium
+          npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
           python3 experiments/product-preview/build.py /tmp/lo-repro-site
-          /tmp/lo-venv/bin/python - <<'PY'
-          from pathlib import Path
-          from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
-          from threading import Thread
-          from functools import partial
-          from playwright.sync_api import sync_playwright,expect
-          server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,directory='/tmp/lo-repro-site'))
-          Thread(target=server.serve_forever,daemon=True).start()
-          with sync_playwright() as p:
-              browser=p.chromium.launch()
-              page=browser.new_page()
-              page.goto(f'http://127.0.0.1:{server.server_port}/converter/')
-              page.locator('#source').set_input_files('/tmp/xlsx-lo-repro/libreoffice/shared.xlsx')
-              expect(page.locator('.job')).not_to_have_attribute('data-state','detecting')
-              msg=page.locator('.job-status').inner_text()
-              print('WORKBOOK APP STATE',page.locator('.job').get_attribute('data-state'),msg)
-              Path('/tmp/xlsx-lo-repro/app-rejection.txt').write_text(msg,encoding='utf-8')
-              page.screenshot(path='/tmp/xlsx-lo-repro/rejection.png',full_page=True)
-          PY
-      - name: Retain synthetic reproduction
+          /tmp/lo-venv/bin/python experiments/product-preview/test.py /tmp/lo-repro-site --matrix chromium --xlsx-import-matrix --evidence /tmp/lo-qualified
+      - name: Retain synthetic qualification evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: synthetic-xlsx-lo-repro
-          path: |
-            /tmp/xlsx-lo-repro/libreoffice/shared.xlsx
-            /tmp/xlsx-lo-repro/structure.txt
-            /tmp/xlsx-lo-repro/reader.txt
-            /tmp/xlsx-lo-repro/app-rejection.txt
-            /tmp/xlsx-lo-repro/rejection.png
-          retention-days: 5
+          name: synthetic-xlsx-lo-qualified
+          path: /tmp/lo-qualified/*
+          retention-days: 14
