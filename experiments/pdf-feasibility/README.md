@@ -60,3 +60,21 @@ Runtime candidate `bdf8eee08f1a33ba697f106a3de914e669af5a2d` passed [hosted run 
 | webkit | 26.0 | 79 / 75 |
 
 The later read-only asset/source gate was exercised on loopback; it is not invoked by the protected deployment workflow. Keep publication blocked pending full converter regression on the integrated build, release source/notice assembly, and broadened PDF resource, thumbnail fidelity and accessibility evidence. No actual Safari or physical-device qualification is claimed.
+
+## Unpublished release candidate
+
+- Exact candidate: `c87dc88aea5b9907258e7c81a576919125a893b5`. Hosted runtime: `735bf3561d1d07e1d06cb492f4399fdcad314b8a`. [Full integrated regression](https://github.com/legendteddy/little-machines/actions/runs/48542176156) passed all existing hybrid/planar CAD, raster, CSV/TSV/JSON, XLSX export/import and PDF checks. The final delta is packaging/audit only; no served runtime code changed. The 96 MiB QPDF build and PDF.js pin were verified byte-for-byte against the final local candidate and the exact source-plus-notices packaging verified independently. The source verification rejected a mismatched revision and tampered notices.
+- [Hosted captures and measurements](https://github.com/legendteddy/little-machines/actions/runs/48542176156/artifacts/16406005247) at 1280, 768 and 390 px. Native keyboard reorder, independent downloads and error recovery passed. Scoped axe gave 28 passes, no violations at each width in the final loopback check; not an accessibility certification.
+- pypdf and MuPDF independently compared actual downloads to source pages: order, dimensions, media/crop boxes, rotation, searchable CJK and Latin text, font/image counts and pixel equality for tested outputs. Fixtures include ReportLab, PyMuPDF and Chromium printing, mixed geometry and JPEG scans. Chromium may emit an orphan page index in untagged output; support is limited to nonnegative integer page indices without a structure tree, not tagged PDFs. Bookmarks, attachments, page labels, annotated, encrypted and malformed files were refused without output. More local checks also rejected tagged PDFs, links and form/signature fields and preserved a JPEG scan when its thumbnail exceeded the preview limits.
+- Hosted inputs just below/at 4 MiB per file and 8 MiB aggregate passed, with above-boundary cases refused. 99 and 100 page sources passed; 101 refused. Near-limit jobs downloaded in 394–418 ms. The observed longest 10 ms timer gap was 23 ms under those tests. Sampled Linux Chromium-process proportional set size was 235.1 MiB idle, 344.0 MiB maximum observed, and 187.5 MiB after the tested context closed. These are process measurements, not a hard browser peak. QPDF's 96 MiB cap applies only to a Wasm instance; total memory includes JS, rendering and the browser processes. Four repeat jobs and picker reset were exercised. No document network requests were observed.
+- Source-map audit found the npm `core-js` runtime embedded in the PDF.js legacy files. The final candidate verifies core-js 3.51.0 against the PDF.js lockfile and packages its exact MIT source and notice. Corresponding source includes QPDF, Emscripten and native ports, the PDF.js build/source inputs and the project's exact preferred-form sources and scripts. Non-build PDF.js PDF fixtures are excluded from its curated corresponding-source archive. The protected workflow has strict origin, manifest, source and actual download checks behind the exact one-file approval request and explicit PDF opt-in. It was not executed against public Pages. The predeployment tests qualify only this bounded static-PDF profile; no actual Safari, physical-device or arbitrary-PDF compatibility claims.
+
+| Linux browser | Exact tested version | Small-fixture extract / merge (ms) |
+| --- | --- | ---: |
+| chromium | 143.0.7499.4 | 90 / 82 |
+| chrome | 159.0.8154.58 | 97 / 94 |
+| edge | 158.0.4370.61 | 102 / 89 |
+| firefox | 144.0.2 | 208 / 133 |
+| webkit | 26.0 | 95 / 88 |
+
+Public deployment remains prohibited without separate owner approval. The protected live-only verification must run against the actual HTTPS site after any separately approved upload.

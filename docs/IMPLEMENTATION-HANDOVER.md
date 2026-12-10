@@ -210,3 +210,7 @@ The exact HTTPS response policy and live-byte sweep passed on the first actual a
 ## PDF page utilities feasibility (unpublished)
 
 The isolated [PDF feasibility evidence](../experiments/pdf-feasibility/README.md) covers QPDF extraction and merging without rasterization and a bounded browser prototype. It is not served by the protected converter build and no deployment request was changed. The last verified public preview still ends at the XLSX import release described above. Do not promote this prototype: finish thumbnail and resource qualification, perform a full integrated regression, and verify exact source/notice completeness before preparing the protected deployment gates.
+
+## PDF utilities release qualification (unpublished)
+
+Release candidate `c87dc88aea5b9907258e7c81a576919125a893b5` on `agents/pdf-utilities`; hosted runtime checkpoint `735bf3561d1d07e1d06cb492f4399fdcad314b8a`. [Hosted integrated suite 48542176156](https://github.com/legendteddy/little-machines/actions/runs/48542176156) passed. No runtime assets changed between these commits: the final packaging adds the renderer source-map audit and core-js source and notice. The exact final manifest, source contents, and runtime bytes were rechecked independently in a separate local loopback build. No deployment request was changed and no public upload was made. Review [qualification boundaries and browser matrix](../experiments/pdf-feasibility/README.md#unpublished-release-candidate).
