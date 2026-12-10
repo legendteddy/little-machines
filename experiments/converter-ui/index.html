@@ -100,7 +100,7 @@
             <details class="validation-details"><summary>Validation checks</summary><p class="note" id="checks"></p></details>
           </div>
           <section id="raster-options" aria-label="Image settings" hidden>
-            <p id="raster-notice" class="note">Images are re-encoded; source metadata and profiles are not retained. PNG profiles are skipped during decoding; colours may shift. JPEG and WebP quality settings can lose detail.</p>
+            <p id="raster-notice" class="note">Images are re-encoded without their original metadata or profiles. Colour handling varies by browser; PNG profiles are skipped. For colour-critical work, use an sRGB original.</p>
             <div id="raster-comparison" class="raster-previews">
               <figure><figcaption id="raster-source-caption">Source</figcaption><img id="raster-source" alt="Source image preview"><p id="raster-preview-error" class="note" hidden>Source preview unavailable.</p></figure>
               <figure id="raster-output-card" hidden><figcaption id="raster-output-caption">Output</figcaption><img id="raster-output" alt="Converted image preview"></figure>

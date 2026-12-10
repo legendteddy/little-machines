@@ -90,7 +90,7 @@ function clearResult(job) {
 const drawing=element('drawing'), viewport=element('viewport'), zoom=element('zoom');
 const viewerDialog=element('viewer-dialog'), viewerHost=element('viewer-host');
 const zoomLevels=['fit','125','150','200','300','400'];
-let pan=null;
+let pan=null, viewerReturnFocus=false;
 function stopPan(){
   const id=pan?.id;
   pan=null;
@@ -120,10 +120,21 @@ function restoreViewer(focus=false){
   element('expand-view').textContent='Expand';
   element('expand-view').removeAttribute('aria-label');
   element('expand-view').setAttribute('aria-expanded','false');
-  if(focus&&!drawing.hidden)element('expand-view').focus({preventScroll:true});
+  if(focus&&!drawing.hidden){
+    const trigger=element('expand-view');
+    trigger.focus({preventScroll:true});
+    // WebKit may restore native focus after the moved controls have been reattached.
+    requestAnimationFrame(()=>{
+      if(!viewerDialog.open&&!drawing.hidden&&drawing.parentNode===viewerHost&&
+         [document.body,document.documentElement,viewerDialog].includes(document.activeElement)){
+        trigger.focus({preventScroll:true});
+      }
+    });
+  }
 }
 function closeViewer(focus=false){
   stopPan();
+  viewerReturnFocus=focus;
   if(viewerDialog.open)viewerDialog.close();
   restoreViewer(focus);
 }
@@ -134,6 +145,7 @@ function toggleViewer(){
   viewerDialog.append(drawing);
   try{viewerDialog.showModal();}
   catch{restoreViewer(true);return;}
+  viewerReturnFocus=true;
   element('expand-view').textContent='Close';
   element('expand-view').setAttribute('aria-label','Close expanded view');
   element('expand-view').setAttribute('aria-expanded','true');
@@ -723,7 +735,11 @@ element('background-toggle').addEventListener('click',e=>{
 element('expand-view').disabled=typeof viewerDialog.showModal!=='function';
 element('expand-view').addEventListener('click',toggleViewer);
 viewerDialog.addEventListener('cancel',e=>{e.preventDefault();closeViewer(true);});
-viewerDialog.addEventListener('close',()=>restoreViewer());
+viewerDialog.addEventListener('close',()=>{
+  const focus=viewerReturnFocus;
+  viewerReturnFocus=false;
+  restoreViewer(focus);
+});
 viewport.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return;
   const step=e.shiftKey?160:40;
