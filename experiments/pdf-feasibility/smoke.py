@@ -6,26 +6,30 @@ import io
 import json
 from pathlib import Path
 import tempfile
-from threading import Thread
+from threading import Event, Thread
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 import fitz
 from PIL import Image, ImageDraw
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 from fontTools import subset
 from fontTools.ttLib import TTFont
 from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import Color
 
-EXPECTED = {
+PROBE = {
     "qpdf-core.js": "8feb5a82110e531b736869491471ac634a0016961077c9105048a88b6e7d94e0",
     "qpdf-core.wasm": "9d44c99cc46f95f8f6aac5d5a370123218ad534f9ad4d656aae87e679785b40d",
+}
+CAPPED = {
+    "qpdf-core.js": "8d9642cbfea29e0c25aa3864b028fc9198f6af644352cf39b610ebcbc0a1f1b4",
+    "qpdf-core.wasm": "9c69abbe63bf8cb8d257220e0ca43cfe38537806f839ddc71714f986fef31bfb",
 }
 BROWSERS = {"chromium": ("chromium", None), "chrome": ("chromium", "chrome"),
             "edge": ("chromium", "msedge"), "firefox": ("firefox", None),
             "webkit": ("webkit", None)}
-POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 def fixture(root):
     # PyMuPDF, with compressed objects, embedded CJK font, scan-like bitmap,
@@ -91,29 +95,104 @@ def assert_result(root, data, selection):
                                  "images": len(a.get_images()), "rgba_sha256": hashlib.sha256(px.samples).hexdigest()})
     return evidence
 
+def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
+    page = browser.new_page(accept_downloads=True, viewport={"width": 1280, "height": 800})
+    requested = []
+    page.on("request", lambda request: requested.append((request.method, request.url)))
+    page.goto(base + "/prototype.html")
+    assert page.locator("body").evaluate("(el) => getComputedStyle(el).marginTop") == "0px"
+    chooser, banner = page.locator("#files"), page.get_by_role("status")
+    chooser.set_input_files(root / "mupdf.pdf")
+    expect(banner).to_have_text("PDF review ready.", timeout=13000)
+    page.locator("#pages").fill("2,1,3")
+    expect(page.locator("#page-count")).to_have_text("3 pages in output")
+    page.get_by_role("button",name="Create PDF").click()
+    expect(banner).to_have_text("PDF ready to download.", timeout=13000)
+    with page.expect_download() as down:
+        page.get_by_role("link", name="Download PDF").click()
+    extraction = assert_result(root, down.value.path().read_bytes(),
+                               [("mupdf.pdf", i) for i in [1, 0, 2]])
+    chooser.set_input_files([root / "mupdf.pdf", root / "reportlab.pdf"])
+    expect(banner).to_have_text("PDF review ready.", timeout=13000)
+    page.get_by_role("button", name="Move up: reportlab.pdf").press("Enter")
+    expect(page.locator("#documents > li").first).to_contain_text("reportlab.pdf")
+    expect(page.locator("#page-count")).to_have_text("5 pages in output")
+    page.get_by_role("button",name="Create PDF").click()
+    expect(banner).to_have_text("PDF ready to download.", timeout=13000)
+    with page.expect_download() as down:
+        page.get_by_role("link", name="Download PDF").click()
+    merge = assert_result(root, down.value.path().read_bytes(),
+                          [("reportlab.pdf", i) for i in [0, 1]] + [("mupdf.pdf", i) for i in [0, 1, 2]])
+    if screenshot_dir:
+        screenshot_dir.mkdir(parents=True, exist_ok=True)
+        page.get_by_text("Page size and rotation").click()
+        for label, width in (("desktop", 1280), ("tablet", 768), ("mobile", 390)):
+            page.set_viewport_size({"width": width, "height": 800})
+            assert page.evaluate("window.innerWidth") == width
+            assert page.evaluate("document.documentElement.scrollWidth") == width
+            page.screenshot(path=screenshot_dir / ("pdf-prototype-" + label + ".png"), full_page=True)
+    chooser.set_input_files(root / "annotated.pdf")
+    expect(banner).to_contain_text("unsupported", timeout=13000, ignore_case=True)
+    expect(page.get_by_role("link",name="Download PDF")).to_be_hidden()
+    chooser.set_input_files({"name": "oversized.pdf", "mimeType": "application/pdf", "buffer": b"0" * (4 * 1024 * 1024 + 1)})
+    expect(banner).to_contain_text("size and file limits")
+    expect(page.get_by_role("link", name="Download PDF")).to_be_hidden()
+    # Hold the asset request, then cancel the actual job and retry from a fresh selection.
+    engine_gate.clear()
+    try:
+        chooser.set_input_files(root / "reportlab.pdf")
+        page.get_by_role("button",name="Cancel").click()
+        expect(banner).to_have_text("Cancelled. The original files were not changed.")
+    finally:
+        engine_gate.set()
+    chooser.set_input_files(root / "reportlab.pdf")
+    expect(banner).to_have_text("PDF review ready.", timeout=13000)
+    static = ["prototype.html", "prototype.css", "prototype.mjs", "contract.mjs",
+              "prototype-assets.worker.js", "qpdf-core.wasm", "engine.worker.js", "qpdf-core.js"]
+    assert all(method == "GET" and url in {base + "/" + name for name in static}
+               for method, url in requested), requested
+    page.close()
+    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": True, "inputLimitRejected": True}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("engine", type=Path)
     p.add_argument("--matrix", nargs="+", choices=BROWSERS, default=["chromium"])
     p.add_argument("--executable")
+    p.add_argument("--vendor-probe", action="store_true", help="Local-only comparison with the 512 MiB first feasibility build")
     p.add_argument("--evidence", type=Path)
+    p.add_argument("--screenshots", type=Path)
     args = p.parse_args()
     evidence = {}
     with tempfile.TemporaryDirectory() as d, sync_playwright() as playwright:
         root = Path(d)
-        for n, sha in EXPECTED.items():
+        for n, sha in (PROBE if args.vendor_probe else CAPPED).items():
             data = (args.engine / n).read_bytes()
             assert hashlib.sha256(data).hexdigest() == sha, n
             (root / n).write_bytes(data)
         fixture(root)
-        for name in ("smoke.html", "smoke.mjs", "smoke.worker.js"):
+        with fitz.open(root / "mupdf.pdf") as annotated:
+            annotated[0].add_text_annot((100, 100), "Synthetic review note")
+            annotated.save(root / "annotated.pdf")
+        for name in ("smoke.html", "smoke.mjs", "smoke.worker.js", "prototype.html", "prototype.css",
+                     "prototype.mjs", "prototype-assets.worker.js", "engine.worker.js", "contract.mjs"):
             (root / name).write_bytes(Path(__file__).with_name(name).read_bytes())
+        engine_gate = Event()
+        engine_gate.set()
         class Handler(SimpleHTTPRequestHandler):
             def __init__(self, *a, **kw):
                 super().__init__(*a, directory=root, **kw)
+            def do_GET(self):
+                if self.path == "/qpdf-core.wasm":
+                    engine_gate.wait(5)
+                try:
+                    super().do_GET()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
             def end_headers(self):
                 # Only the synthetic fixture loader can fetch; the QPDF worker never can.
-                policy = POLICY.replace("connect-src 'none'", "connect-src 'self'") if self.path == "/smoke.html" else POLICY
+                policy = POLICY.replace("connect-src 'none'", "connect-src 'self'") if self.path in ("/smoke.html", "/prototype-assets.worker.js") else POLICY
                 self.send_header("Content-Security-Policy", policy)
                 self.send_header("X-Content-Type-Options", "nosniff")
                 super().end_headers()
@@ -145,6 +224,7 @@ def main():
                             timings = json.loads(page.locator("#result").inner_text())
                             assert timings["blockedWorkerFetch"] is True
                             observations["operations"][operation] = {"bytes": len(data), **timings, "pages": assert_result(root, data, selection)}
+                        observations["prototype"] = check_prototype(browser, f"http://127.0.0.1:{server.server_port}", root, engine_gate, args.screenshots if target == "chromium" else None)
                         evidence[target] = observations
                         print(target, json.dumps(observations, ensure_ascii=False), flush=True)
             finally:

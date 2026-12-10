@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+:root{font-family:system-ui,sans-serif;color:#152333;background:#f4f6f8;line-height:1.5}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:50rem;margin-inline:auto;padding:clamp(.85rem,4vw,3rem)}
+header p:first-child{font-size:.9rem;color:#3e5268}
+h1{margin:.2rem 0;font-size:2.25rem;line-height:1.15}
+h2{margin:0 0 .75rem;font-size:1.15rem}
+section{background:white;border:1px solid #a9b8c7;border-radius:.6rem;padding:1rem;margin-block:1rem}
+label{font-weight:650;display:block;margin:.5rem 0 .25rem}
+input,select,button,a[download]{font:inherit;min-height:2.75rem}
+input,select{max-width:100%;color:inherit}
+input[type=text],select{border:1px solid #6d8298;border-radius:.35rem;padding:.35rem .6rem;background:white}
+li{margin-block:.5rem;overflow-wrap:anywhere}
+button,a[download]{display:inline-flex;align-items:center;padding:.4rem .7rem;background:#edf3f8;color:#102f52;border:1px solid #59728b;border-radius:.35rem;text-decoration:none}
+button:disabled{background:#f5f6f8;color:#4d5a68}
+button:not(:disabled):hover,a[download]:hover{background:#dceaf8}
+:focus-visible{outline:3px solid #1554ad;outline-offset:3px}
+.actions,.ordering{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+#bounds,#range-help{font-size:.9rem;color:#3e5268}
+[hidden]{display:none!important}

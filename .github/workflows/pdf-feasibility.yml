@@ -10,34 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   pdf:
-    timeout-minutes: 15
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-      - name: Fetch exact test engine and independent tools
-        run: |
-          set -euo pipefail
-          curl -fsSL --max-time 40 https://registry.npmjs.org/@wasm-zoo/qpdf/-/qpdf-0.1.2.tgz -o /tmp/lm-qpdf.tgz
-          echo 'de00868bbef1642f2c17f02b20ed72d202225e09760610b4bc1ee05516828c58  /tmp/lm-qpdf.tgz' | sha256sum -c -
-          mkdir /tmp/lm-qpdf
-          tar -xzf /tmp/lm-qpdf.tgz -C /tmp/lm-qpdf --strip-components=1 package/qpdf-core.js package/qpdf-core.wasm
-          python3 -m venv /tmp/pdf-venv
-          /tmp/pdf-venv/bin/pip install --disable-pip-version-check PyMuPDF==1.26.6 pypdf==6.21.4 reportlab==4.4.9 pillow==12.1.1 fonttools==4.61.1 playwright==1.57.0
-          /tmp/pdf-venv/bin/playwright install --with-deps chromium chrome msedge firefox webkit
-          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
-      - name: Independently compare actual browser downloads
-        run: /tmp/pdf-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/lm-qpdf --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence.json
-      - name: Upload feasibility evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: pdf-feasibility
-          path: /tmp/pdf-evidence.json
-          retention-days: 14
-  capped-build:
-    timeout-minutes: 18
+    timeout-minutes: 20
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -53,3 +26,23 @@ jobs:
             bash -ec 'apt-get update -qq && apt-get install -y --no-install-recommends cmake build-essential curl ca-certificates && bash /qa/build-capped.sh /output'
           python3 experiments/pdf-feasibility/wasm_memory.py /tmp/pdf-capped/qpdf-core.wasm 96
           wc -c /tmp/pdf-capped/qpdf-core.{js,wasm}
+      - name: Install pinned independent test tools
+        run: |
+          set -euo pipefail
+          python3 -m venv /tmp/pdf-venv
+          /tmp/pdf-venv/bin/pip install --disable-pip-version-check PyMuPDF==1.26.6 pypdf==6.21.4 reportlab==4.4.9 pillow==12.1.1 fonttools==4.61.1 playwright==1.57.0
+          /tmp/pdf-venv/bin/playwright install --with-deps chromium chrome msedge firefox webkit
+          sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Page ranges, profile and resource contracts
+        run: node --test experiments/pdf-feasibility/contract.test.mjs
+      - name: Independently compare actual browser downloads
+        run: /tmp/pdf-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence.json --screenshots /tmp/pdf-captures
+      - name: Upload feasibility evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: pdf-feasibility
+          path: |
+            /tmp/pdf-evidence.json
+            /tmp/pdf-captures/*.png
+          retention-days: 14

@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PDF pages | Little Machines development lab</title>
+  <link rel="stylesheet" href="./prototype.css">
+</head>
+<body>
+<main>
+  <header><p>Little Machines · Unpublished engineering prototype</p><h1>PDF pages</h1>
+  <p>Extract pages from one PDF or merge PDFs in order. Files stay on this device.</p></header>
+  <section aria-labelledby="input-heading">
+    <h2 id="input-heading">Source documents</h2>
+    <label for="files">Choose PDF files</label>
+    <input id="files" type="file" multiple accept="application/pdf,.pdf" aria-describedby="bounds">
+    <p id="bounds">Up to 6 PDFs, 4 MiB each, 8 MiB total, and 100 pages.</p>
+    <ol id="documents" aria-label="Document order"></ol>
+  </section>
+  <section aria-labelledby="output-heading">
+    <h2 id="output-heading">Output</h2>
+    <label for="mode">Operation</label>
+    <select id="mode"><option value="extract">Extract pages</option><option value="merge">Merge documents</option></select>
+    <div id="range">
+      <label for="pages">Pages in output order</label>
+      <input id="pages" type="text" maxlength="1000" placeholder="1-3, 6" aria-describedby="range-help">
+      <p id="range-help">Enter comma-separated numbers or ascending ranges, for example 1-3, 6.</p>
+    </div>
+    <div id="review" hidden>
+      <p id="page-count"></p>
+      <details><summary>Page size and rotation</summary><ul id="geometry"></ul></details>
+      <p id="omission" hidden>For these files, ordinary document-level properties are not copied. Originals are unchanged.</p>
+    </div>
+    <p>Only ordinary static PDFs are supported. Files with encryption, forms, links, annotations or other unsupported document features are rejected.</p>
+    <div class="actions">
+      <button id="start" disabled>Create PDF</button>
+      <button id="cancel" type="button" disabled>Cancel</button>
+      <a id="download" download="pages.pdf" hidden>Download PDF</a>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+</main>
+<script type="module" src="./prototype.mjs"></script>
+</body>
+</html>
