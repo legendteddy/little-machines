@@ -155,7 +155,7 @@ def run(origin,flavor,output,run_lo=False):
             expect(page.locator("#scope")).to_contain_text("Blank records without fields")
             expect(page.locator("#scope")).to_contain_text("4 MiB")
             expect(page.locator("#scope")).to_contain_text("round trips are not guaranteed")
-            expect(page.locator("#data-summary")).to_contain_text("cannot be imported")
+            expect(page.locator("#data-summary")).to_contain_text("literal text")
             expect(page.locator("#data-preview")).to_contain_text("<script>literal</script>")
             assert page.locator("#data-preview script").count()==0
             expect(page.locator("#allow-lab")).not_to_be_checked()
@@ -215,6 +215,9 @@ def run(origin,flavor,output,run_lo=False):
         upload((d/"from-json.xlsx").read_bytes(),"xlsx")
         expect(page.locator(".target")).to_have_value("table-csv")
         expect(page.locator("#workbook-sheet")).to_have_value("0")
+        page.locator(".target").select_option("table-json");page.locator("#convert").click()
+        expect(page.locator(".job")).to_have_attribute("data-state","done")
+        assert json.loads(save("#download","reimport.json"))==rows
         print("XLSX_DIALECT",flavor,reports,"LibreOffice",lo,flush=True)
 
         sample=["0007","  preserved 中文  "]
