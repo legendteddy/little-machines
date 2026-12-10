@@ -39,11 +39,11 @@ jobs:
           set -euo pipefail
           node --version
           python3 -m venv /tmp/product-venv
-          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1
           /tmp/product-venv/bin/playwright install chromium
           npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
           for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
-          node --test experiments/converter-ui/operations.test.mjs experiments/converter-ui/dxf-inspect.test.mjs
+          node --test experiments/converter-ui/{operations,dxf-inspect,delimited}.test.mjs
       - name: Locked browser engine builds
         run: |
           set -euo pipefail
@@ -65,6 +65,7 @@ jobs:
           set -euo pipefail
           python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --table-matrix --evidence /tmp/candidate-table-evidence
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'Exact source and licence bundle tested; no engine artifacts uploaded to GitHub.'
       - name: Install official pinned Pages CLI without deployment credentials
@@ -78,6 +79,18 @@ jobs:
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --live-url https://little-machines-651.pages.dev --screenshots /tmp/live-product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
+      - name: Verify live CSV, TSV and mixed downloads with independent parser
+        run: |
+          set -euo pipefail
+          /tmp/product-venv/bin/python experiments/product-preview/delimited-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-table-evidence
+      - name: Upload live table screenshots and measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-table-evidence-${{ github.run_id }}
+          path: /tmp/live-table-evidence/*
+          retention-days: 14
+          if-no-files-found: warn
       - name: Upload synthetic browser screenshots only
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
