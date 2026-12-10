@@ -65,14 +65,14 @@ const labels = {csv:'CSV',tsv:'TSV',png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF'
 const dataLabel=f=>f==='xlsx'?'XLSX':f==='json'?'Tabular JSON':labels[f];
 const outputLabel=job=>job.data?dataLabel(job.result.format):labels[job.result.format];
 const tableTargets=f=>f==='csv'?['tsv','json','xlsx']:f==='tsv'?['csv','json','xlsx']:f==='json'?['csv','tsv','xlsx']:[];
-const xlsxWarning='One worksheet of literal text. No formulas or automatic number/date conversion. Blank and missing fields can look the same in a spreadsheet.';
+const xlsxWarning='One worksheet of literal text. No formulas, formatting or automatic number/date conversion. Empty and missing cells may look alike.';
 const spreadsheetWarning='Cell text stays unchanged. Import columns as text in your spreadsheet; opening directly may evaluate formulas or reinterpret values.';
 const status = message => { element('status').textContent = message; };
 const eligibleRoutes=(job,includeLab)=>job.raster
   ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
   : job.data ? (job.hasTargets?tableTargets(job.format).map(target=>({id:'table-'+target,target,
       warning:target==='xlsx'?xlsxWarning:target==='json'?'Every field becomes a JSON string. No dates, numbers, booleans or nulls are inferred.':spreadsheetWarning,
-      scope:target==='xlsx'?'Workbook export only. Zero-field records and unsupported cell text are rejected.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
+      scope:target==='xlsx'?'Workbook export only, up to 4 MiB. Blank records without fields and unsupported cell text are rejected. Exact workbook round trips are not guaranteed.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
         'UTF-8 quoted delimited text only. Record endings and quoting can change; fields and record order are checked.'})):[])
   : routesFor(job.format,runtime,{includeLab,includeHybrid})
   .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
@@ -324,7 +324,7 @@ function showData(job){
     select.disabled=['running','queued'].includes(job.state);
   }
   element('data-summary').textContent=job.target==='table-xlsx'?
-    'Exports one worksheet named Data. Each field is a literal text cell. XLSX files cannot be imported here.':
+    'Exports one worksheet named Data. XLSX files cannot be imported here.':
     job.target==='table-json'?
     'Output is UTF-8 tabular JSON: one array per record, with every field stored as text.':
     job.format==='json'?'Only row arrays of strings are accepted. Output uses UTF-8 without BOM and CRLF between records.':

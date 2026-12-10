@@ -157,7 +157,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
     try:
         if matrix is not None:
             import subprocess
-            photo, evidence, browsers, table_only, include_json, workbook = matrix
+            photo, evidence, browsers, table_only, include_json, workbook, skip_lo = matrix
             origin=live_url or f"http://127.0.0.1:{server.server_port}"
             failures=[]
             for name in browsers:
@@ -166,7 +166,7 @@ def main(root, screenshots=None, axe_path=None, live_url=None, matrix=None):
                 if table_only and include_json:args.append("--include-json")
                 if workbook:
                     args=[str(HERE/"workbook-matrix.py"),origin,name,str(evidence)]
-                    if name=="chromium":args.append("--libreoffice")
+                    if name=="chromium" and not skip_lo:args.append("--libreoffice")
                 try:
                     run=subprocess.run([sys.executable,*args],timeout=160)
                     if run.returncode:failures.append(name)
@@ -566,7 +566,8 @@ if __name__=="__main__":
     p.add_argument("--table-matrix",action="store_true")
     p.add_argument("--include-json",action="store_true")
     p.add_argument("--workbook-matrix",action="store_true")
+    p.add_argument("--skip-libreoffice",action="store_true")
     a=p.parse_args()
     if a.matrix and (a.evidence is None or (not (a.table_matrix or a.workbook_matrix) and a.photo is None)):p.error("--matrix requires --evidence and (for raster) --photo")
     main(a.site.resolve(),a.screenshots,a.axe,a.live_url.rstrip("/") if a.live_url else None,
-         (a.photo,a.evidence,a.matrix,a.table_matrix,a.include_json,a.workbook_matrix) if a.matrix else None)
+         (a.photo,a.evidence,a.matrix,a.table_matrix,a.include_json,a.workbook_matrix,a.skip_libreoffice) if a.matrix else None)

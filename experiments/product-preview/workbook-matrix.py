@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Check actual XLSX downloads with independent ZIP, XML, openpyxl and LibreOffice."""
 import argparse
+from hashlib import sha256
 import json
 from io import BytesIO
 from pathlib import Path
@@ -89,7 +90,8 @@ def libreoffice(path,dest):
 
 def run(origin,flavor,output,run_lo=False):
     rows=[["ID","ID","","Date","Price","Expression"],["0007","12345678901234567890","中文𠀀","2026-12-10","3.50","=1+2"],
-          ["<script>literal</script>","  preserved  ","a\r\nb",'a "quote"',""],["short"],[""]]
+          ["<script>literal</script>","  preserved  ","a\r\nb",'a "quote"',""],["short"],[""],
+          ["日本語 · العربية · हिन्दी","A < B & C > D","😀"]]
     sources={f:fixture(rows,sep,True) for f,sep in (("csv",","),("tsv","\t"))}
     sources["json"]=json.dumps(rows,ensure_ascii=False).encode()
     output.mkdir(parents=True,exist_ok=True)
@@ -149,6 +151,11 @@ def run(origin,flavor,output,run_lo=False):
             upload(raw,src)
             page.locator(".target").select_option("table-xlsx")
             expect(page.locator("#loss")).to_contain_text("literal text")
+            expect(page.locator("#loss")).to_contain_text("No formulas, formatting")
+            expect(page.locator("#scope")).to_contain_text("Blank records without fields")
+            expect(page.locator("#scope")).to_contain_text("4 MiB")
+            expect(page.locator("#scope")).to_contain_text("round trips are not guaranteed")
+            expect(page.locator("#data-summary")).to_contain_text("cannot be imported")
             expect(page.locator("#data-preview")).to_contain_text("<script>literal</script>")
             assert page.locator("#data-preview script").count()==0
             expect(page.locator("#allow-lab")).not_to_be_checked()
@@ -162,6 +169,22 @@ def run(origin,flavor,output,run_lo=False):
         if flavor=="chromium":assert any(x.endswith("/xlsx.mjs") for x in reqs)
         lo=libreoffice(workbook_path,d) if run_lo else None
         if flavor=="chromium":
+            owner_workbook=workbook_path.read_bytes()
+            files={"Excel-smoke-test.xlsx":owner_workbook,"Excel-smoke-test.source.json":sources["json"]}
+            expected={
+                "sheet":"Data",
+                "values":{f"{get_column_letter(j)}{i}":value for i,row in enumerate(rows,1)
+                          for j,value in enumerate(row,1)},
+                "explicit_empty_cells":["C1","E3","A5"],
+                "absent_cells":["F3","B4","B5","D6"],
+                "value_type":"literal text for all present cells; expected exact values before an application re-saves the workbook",
+                "formula_cells":[],
+                "external_relationships":[],
+            }
+            files["Excel-smoke-test.expected.json"]=(json.dumps(expected,indent=2,ensure_ascii=False)+"\n").encode()
+            for name,raw in files.items():(output/name).write_bytes(raw)
+            (output/"Excel-smoke-test.SHA256.txt").write_text("".join(f"{sha256(raw).hexdigest()}  {name}\n" for name,raw in files.items()))
+            print("EXCEL_SMOKE_SHA256 "+sha256(owner_workbook).hexdigest(),flush=True)
             for name,w,h in [("desktop",1280,900),("tablet",768,1024),("mobile",390,844)]:
                 page.set_viewport_size({"width":w,"height":h})
                 assert page.evaluate("innerWidth")==w and page.evaluate("document.documentElement.scrollWidth")<=w

@@ -39,11 +39,11 @@ jobs:
           set -euo pipefail
           node --version
           python3 -m venv /tmp/product-venv
-          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1 openpyxl==3.1.5 et-xmlfile==2.0.0
           /tmp/product-venv/bin/playwright install chromium
           npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
           for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
-          node --test experiments/converter-ui/{operations,dxf-inspect,delimited}.test.mjs
+          node --test experiments/converter-ui/{operations,dxf-inspect,delimited,xlsx}.test.mjs
       - name: Locked browser engine builds
         run: |
           set -euo pipefail
@@ -66,6 +66,7 @@ jobs:
           python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --table-matrix --include-json --evidence /tmp/candidate-table-evidence
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --workbook-matrix --skip-libreoffice --evidence /tmp/candidate-xlsx-evidence
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'Exact source and licence bundle tested; no engine artifacts uploaded to GitHub.'
       - name: Install official pinned Pages CLI without deployment credentials
@@ -83,6 +84,18 @@ jobs:
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/delimited-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-table-evidence --include-json
+      - name: Independently verify live XLSX downloads, XML, text coordinates and mixed ZIP entries
+        run: |
+          set -euo pipefail
+          /tmp/product-venv/bin/python experiments/product-preview/workbook-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-xlsx-evidence
+      - name: Upload live XLSX synthetic evidence
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: live-xlsx-evidence-${{ github.run_id }}
+          path: /tmp/live-xlsx-evidence/*
+          retention-days: 14
+          if-no-files-found: warn
       - name: Upload live table screenshots and measurements
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
