@@ -213,7 +213,8 @@ def run(origin,flavor,output,run_lo=False):
         expect(page.locator(".job-status")).to_contain_text("4 MiB")
         expect(page.locator("#download")).to_be_hidden()
         upload((d/"from-json.xlsx").read_bytes(),"xlsx")
-        expect(page.locator("#convert")).to_be_disabled()
+        expect(page.locator(".target")).to_have_value("table-csv")
+        expect(page.locator("#workbook-sheet")).to_have_value("0")
         print("XLSX_DIALECT",flavor,reports,"LibreOffice",lo,flush=True)
 
         sample=["0007","  preserved 中文  "]

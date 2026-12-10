@@ -56,4 +56,4 @@ The cross-browser maturity milestone added no formats and qualified the existing
 
 UTF-8 CSV and TSV are independently checked and live on the public development preview. String-only tabular JSON is also live as an owner-authorised public development preview. Text-only XLSX export is also live as a separately approved development preview. See the [release](IMPLEMENTATION-HANDOVER.md#structured-data-live-csv-and-tsv) and [JSON contract](IMPLEMENTATION-HANDOVER.md#tabular-json-verified-public-preview).
 
-The [XLSX export preview](IMPLEMENTATION-HANDOVER.md#xlsx-export-verified-public-preview) passed the protected live checks. XLSX import, stable promotion and further conversion categories are not in scope.
+The [XLSX export preview](IMPLEMENTATION-HANDOVER.md#xlsx-export-verified-public-preview) passed the protected live checks. Bounded XLSX import is approved for development and testing, not publication. See the [unpublished candidate](IMPLEMENTATION-HANDOVER.md#xlsx-import-unpublished-candidate). Stable promotion and further conversion categories are out of scope.

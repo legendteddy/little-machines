@@ -8,6 +8,8 @@ from urllib.parse import urlsplit
 HERE = Path(__file__).resolve().parent
 EXPERIMENTS = HERE.parent
 STATIC = {'/': ('converter-ui/index.html', 'text/html'), '/style.css': ('converter-ui/style.css', 'text/css'), '/zip.mjs': ('converter-ui/zip.mjs', 'text/javascript'), '/xlsx.mjs': ('converter-ui/xlsx.mjs', 'text/javascript'), '/delimited.mjs': ('converter-ui/delimited.mjs', 'text/javascript'), '/delimited.worker.mjs': ('converter-ui/delimited.worker.mjs', 'text/javascript'), '/raster.mjs': ('converter-ui/raster.mjs', 'text/javascript'), '/raster.worker.mjs': ('converter-ui/raster.worker.mjs', 'text/javascript'), '/app.mjs': ('converter-ui/app.mjs', 'text/javascript'), '/operations.mjs': ('converter-ui/operations.mjs', 'text/javascript'), '/svg-output.mjs': ('converter-ui/svg-output.mjs', 'text/javascript'), '/dxf-inspect.mjs': ('converter-ui/dxf-inspect.mjs', 'text/javascript'), '/qa-q03/build-identity.mjs': ('converter-ui/qa-q03/build-identity.mjs', 'text/javascript'), '/cad-reuse/hybrid.mjs': ('cad-reuse/hybrid.mjs', 'text/javascript'), '/worker.mjs': ('converter-ui/worker.mjs', 'text/javascript'), '/dxf-svg/dxf-svg.mjs': ('dxf-svg/dxf-svg.mjs', 'text/javascript'), '/svg-dxf/svg-dxf.mjs': ('svg-dxf/svg-dxf.mjs', 'text/javascript')}
+for name in ("xlsx-archive", "xlsx-import"):
+    STATIC[f"/{name}.mjs"]=(f"converter-ui/{name}.mjs","text/javascript")
 PATHS = {key:(EXPERIMENTS/value[0],value[1]) for key,value in STATIC.items()}
 for name in ("load-assets.mjs","asset-loader.worker.mjs"):
     PATHS["/cad-reuse/"+name] = (HERE/name,"text/javascript")

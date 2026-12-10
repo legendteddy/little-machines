@@ -61,10 +61,10 @@ function rasterCapabilities(){
 }
 const imageWarning=target=>target==='jpeg'?'JPEG is lossy and fills transparency with the selected background.':
   target==='webp'?'WebP is re-encoded using the quality setting.':'PNG does not restore detail previously lost in compression.';
-const labels = {csv:'CSV',tsv:'TSV',png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
+const labels = {xlsx:'XLSX',csv:'CSV',tsv:'TSV',png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
 const dataLabel=f=>f==='xlsx'?'XLSX':f==='json'?'Tabular JSON':labels[f];
 const outputLabel=job=>job.data?dataLabel(job.result.format):labels[job.result.format];
-const tableTargets=f=>f==='csv'?['tsv','json','xlsx']:f==='tsv'?['csv','json','xlsx']:f==='json'?['csv','tsv','xlsx']:[];
+const tableTargets=f=>f==='csv'?['tsv','json','xlsx']:f==='tsv'?['csv','json','xlsx']:f==='json'?['csv','tsv','xlsx']:f==='xlsx'?['csv','tsv','json']:[];
 const xlsxWarning='One worksheet of literal text. No formulas, formatting or automatic number/date conversion. Empty and missing cells may look alike.';
 const spreadsheetWarning='Cell text stays unchanged. Import columns as text in your spreadsheet; opening directly may evaluate formulas or reinterpret values.';
 const status = message => { element('status').textContent = message; };
@@ -72,7 +72,7 @@ const eligibleRoutes=(job,includeLab)=>job.raster
   ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
   : job.data ? (job.hasTargets?tableTargets(job.format).map(target=>({id:'table-'+target,target,
       warning:target==='xlsx'?xlsxWarning:target==='json'?'Every field becomes a JSON string. No dates, numbers, booleans or nulls are inferred.':spreadsheetWarning,
-      scope:target==='xlsx'?'Workbook export only, up to 4 MiB. Blank records without fields and unsupported cell text are rejected. Exact workbook round trips are not guaranteed.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
+      scope:job.workbook?'Selected worksheet only. Stored values, not display formatting. No formulas or cached results.':target==='xlsx'?'Workbook export only, up to 4 MiB. Blank records without fields and unsupported cell text are rejected. Exact workbook round trips are not guaranteed.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
         'UTF-8 quoted delimited text only. Record endings and quoting can change; fields and record order are checked.'})):[])
   : routesFor(job.format,runtime,{includeLab,includeHybrid})
   .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
@@ -228,7 +228,10 @@ for(const id of ['raster-quality','raster-width','raster-height','raster-resize'
   element(id).addEventListener('change',rasterSetting);
 element('raster-source').addEventListener('load',()=>element('raster-preview-error').hidden=true);
 element('raster-source').addEventListener('error',()=>element('raster-preview-error').hidden=false);
-const DATA_OUTPUT=4*1024*1024;
+const DATA_OUTPUT=4*1024*1024, WORKBOOK_INPUT=DATA_OUTPUT;
+const workbookFile=file=>/\.xlsx$/i.test(file.name)||file.type==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const zipPrefix=b=>b[0]===80&&b[1]===75&&b[2]===3&&b[3]===4;
+const workbookNotice='Exports the selected worksheet’s stored values, not its display. Dates saved as numbers remain serials; displayed leading zeros and formatting are not applied. Formulas, merged cells and hidden rows/columns are rejected.';
 const reimportWarning='This output exceeds 2 MiB. You can download it, but it cannot be re-imported into this converter as one file.';
 let dataScan=Promise.resolve(), lastTable=null, lastHeader=false;
 const dataFile=file=>/\.(csv|tsv)$/i.test(file.name)||/^(text\/csv|text\/tab-separated-values)$/i.test(file.type);
@@ -241,8 +244,12 @@ function looksDelimited(file,header){
   if(header.some(byte=>byte<32&&![9,10,13].includes(byte)))return false;
   return header.includes(9)||header.includes(44);
 }
-function classifyData(job){
+function classifyData(job,sheet){
+  const oldTarget=job.target;
   job.data=true;
+  job.state='detecting';
+  job.hasTargets=false;
+  if(sheet!==undefined){clearResult(job);job.sheetPending=sheet;job.message='Reading worksheet…';syncControls();}
   const scan=async()=>{
     if(!jobs.includes(job))return;
     const bytes=await job.file.arrayBuffer();
@@ -263,10 +270,14 @@ function classifyData(job){
         worker.onmessage=({data})=>{
           if(data?.kind!=='inspected')return fail(data?.error??'Invalid delimited inspection.');
           job.dataInfo=data;
+          job.sheetPending=undefined;
           setDataFormat(job,data.format??'');
+          if(job.hasTargets&&oldTarget&&tableTargets(job.format).some(f=>'table-'+f===oldTarget)){
+            job.target=oldTarget;job.targetSelect.value=oldTarget;
+          }
           end();syncControls();
         };
-        worker.postMessage({kind:'inspect',bytes,jsonNamed:jsonFile(job.file),delimitedNamed:dataFile(job.file)},[bytes]);
+        worker.postMessage({kind:'inspect',bytes,workbook:job.workbook,sheet,jsonNamed:jsonFile(job.file),delimitedNamed:dataFile(job.file)},[bytes]);
       }catch{fail('Unable to inspect this file in a local worker.');}
     });
   };
@@ -307,6 +318,19 @@ function showData(job){
   const header=element('data-header'), table=element('data-preview');
   const info=job?.dataInfo, summary=info?.choices[job?.format];
   opts.hidden=!job?.data;
+  const sheets=element('workbook-sheet'), settings=element('workbook-settings');
+  settings.hidden=!job?.workbook||!info?.sheets?.length;
+  if(!settings.hidden){
+    if(sheets.dataset.job!==job.warning.id){
+      sheets.dataset.job=job.warning.id;
+      sheets.replaceChildren(...info.sheets.map(s=>{
+        const option=new Option(s.name+(s.available?'':' · unavailable'),String(s.index));
+        option.disabled=!s.available;return option;
+      }));
+    }
+    sheets.value=String(job.sheetPending??info.index??'');
+    sheets.disabled=['running','queued','detecting'].includes(job.state);
+  }
   if(!job?.data){
     if(lastTable){table.replaceChildren();lastTable=null;}
     element('data-stats').textContent='';
@@ -323,8 +347,9 @@ function showData(job){
     select.value=job.format||'';
     select.disabled=['running','queued'].includes(job.state);
   }
-  element('data-summary').textContent=job.target==='table-xlsx'?
-    'Exports one worksheet named Data. XLSX files cannot be imported here.':
+  element('data-heading').textContent=job.workbook?'Workbook':'Structured text';
+  element('data-summary').textContent=job.workbook?workbookNotice:job.target==='table-xlsx'?
+    'Exports one worksheet named Data, with every field stored as literal text.':
     job.target==='table-json'?
     'Output is UTF-8 tabular JSON: one array per record, with every field stored as text.':
     job.format==='json'?'Only row arrays of strings are accepted. Output uses UTF-8 without BOM and CRLF between records.':
@@ -334,7 +359,7 @@ function showData(job){
   reimport.hidden=!job.result||job.result.format==='xlsx'||job.result.outputBlob.size<=INPUT_LIMIT;
   reimport.textContent=reimport.hidden?'':reimportWarning;
   element('data-stats').hidden=!ready;
-  element('data-risks').hidden=!ready||!summary.ragged;
+  element('data-risks').hidden=!ready||(!summary.ragged&&!info.counts?.padded);
   header.checked=!!job.dataHeader;
   header.closest('label').hidden=!ready||!summary.rows;
   element('data-table-wrap').hidden=!ready||!summary.rows;
@@ -342,7 +367,9 @@ function showData(job){
   if(!ready){lastTable=null;table.replaceChildren();return;}
   element('data-stats').textContent=summary.rows.toLocaleString()+' records · up to '+summary.columns.toLocaleString()+' columns · Source '+sizeLabel(job.file.size)+
     (job.result?' → Output '+sizeLabel(job.result.outputBlob.size):'')+(info.bom?' · Source has UTF-8 BOM':'');
-  element('data-risks').textContent=summary.ragged?'Records have different field counts. Missing fields are not filled.':'';
+  element('data-risks').textContent=job.workbook?
+    'Missing cells before the last stored cell become empty fields to preserve column positions. Trailing missing cells remain omitted.':
+    summary.ragged?'Records have different field counts. Missing fields are not filled.':'';
   element('data-preview-note').textContent=(summary.shortened?'Preview is limited to the first 12 records, 8 fields and 120 code units per field. ':'')+
     'Scroll to see more fields. The first-record header setting changes the preview only.';
   if(lastTable===summary&&lastHeader===header.checked)return;
@@ -376,6 +403,11 @@ element('data-source').addEventListener('change',e=>{
   if(!selected?.dataInfo||!Object.hasOwn(selected.dataInfo.choices,'csv')||['running','queued'].includes(selected.state))return;
   setDataFormat(selected,e.target.value);syncControls();
 });
+element('workbook-sheet').addEventListener('change',e=>{
+  if(!selected?.workbook||['running','queued','detecting'].includes(selected.state))return;
+  const sheet=Number(e.target.value);
+  if(selected.dataInfo.sheets.some(s=>s.index===sheet&&s.available))void classifyData(selected,sheet);
+});
 element('data-header').addEventListener('change',e=>{if(selected?.data){selected.dataHeader=e.target.checked;showData(selected);}});
 async function acceptData(job,d,run){
   if(d?.kind==='progress')return;
@@ -383,7 +415,7 @@ async function acceptData(job,d,run){
   if(d?.kind!=='converted'||d.format!==job.request.target||!(d.bytes instanceof ArrayBuffer)||d.bytes.byteLength>DATA_OUTPUT||
      !d.summary||!Number.isSafeInteger(d.summary.rows)||!Number.isSafeInteger(d.summary.columns))throw Error('Invalid delimited result; nothing was retained.');
   const info=job.dataInfo.choices[job.format], s=d.summary;
-  if(s.rows!==info.rows||s.columns!==info.columns||s.cells!==info.cells||s.risky!==info.risky||s.ragged!==info.ragged)
+  if((job.workbook&&d.index!==job.request.sheet)||s.rows!==info.rows||s.columns!==info.columns||s.cells!==info.cells||s.risky!==info.risky||s.ragged!==info.ragged)
     throw Error('Source inspection and conversion counts differ.');
   const xlsx=d.format==='xlsx';
   if(xlsx){
@@ -392,14 +424,15 @@ async function acceptData(job,d,run){
   }
   const outputBlob=new Blob([d.bytes],{type:xlsx?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':d.format==='json'?'application/json':d.format==='csv'?'text/csv;charset=utf-8':'text/tab-separated-values;charset=utf-8'});
   const record={schema:'little-machines-delimited-v1',runtime:'browser-worker',preview:true,
-    input:{format:job.format,bytes:job.file.size,bom:d.bom},
+    input:{format:job.format,bytes:job.file.size,bom:d.bom,...(job.workbook?{worksheet:job.dataInfo.sheets[d.index]?.name,extraction:'stored-values',counts:d.counts}:{})},
     output:{format:d.format,bytes:outputBlob.size,...(xlsx?{representation:'literal-inline-text',worksheet:'Data'}:
       {bom:false,...(d.format==='json'?{representation:'array-of-string-arrays'}:{recordSeparator:'CRLF'})})},
     counts:{records:s.rows,maxFields:s.columns,cells:s.cells,formulaLike:s.risky,ragged:s.ragged},timings:d.timings,
     validation:xlsx?{status:'bounded-workbook-generation',checks:['Input and generated worksheet dimensions and cell count matched',
       'Archive format checked; workbook uses fixed internal parts and literal inline text cells']}:
-      {status:'field-values-and-record-order',checks:['Canonical output was reparsed and every field and record matched the input','No cell transformations were applied']},
+      {status:'field-values-and-record-order',checks:['Canonical output was reparsed and every field and record matched the input',job.workbook?'Stored values extracted as text; displayed formatting is not inferred':'No cell transformations were applied']},
     details:{warnings:[xlsx?xlsxWarning:d.format==='json'?'All values are strings, including text that may look like spreadsheet formulas.':spreadsheetWarning]}};
+  if(job.workbook)record.details.warnings.push(workbookNotice);
   if(!xlsx&&outputBlob.size>INPUT_LIMIT)record.details.warnings.push(reimportWarning);
   if(job.request.checksum){
     const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
@@ -587,13 +620,13 @@ function chooseMode(useWorkspace) {
   element('workspace').setAttribute('aria-pressed', String(workspace));
   source.multiple = workspace;
   element('capacity').textContent = workspace
-    ? 'Up to 12 files and 16 MiB total. Per file: images 8 MiB; CAD and tables 2 MiB.'
-    : 'One file: images up to 8 MiB; CAD and tables up to 2 MiB.';
+    ? 'Up to 12 files and 16 MiB total. Per file: images 8 MiB; XLSX 4 MiB; CAD and text tables 2 MiB.'
+    : 'One file: images up to 8 MiB; XLSX up to 4 MiB; CAD and text tables up to 2 MiB.';
   syncControls();
 }
 
 function requestFor(job) {
-  if(job.data)return {source:job.format,target:jobRoute(job).target,checksum:checksum.checked};
+  if(job.data)return {source:job.format,target:jobRoute(job).target,sheet:job.dataInfo.index,checksum:checksum.checked};
   if(job.raster){
     const s=job.settings,info=job.rasterInfo;
     return {target:jobRoute(job).target,width:s.resize?s.width:info.width,height:s.resize?s.height:info.height,
@@ -871,6 +904,9 @@ async function add(file) {
       job.message=detectedLabel(job)+' detected'+(preferred?' · '+labels[preferred]+' suggested':' · No compatible encoder in this browser');
       syncControls();return;
     }
+    if(workbookFile(file)||zipPrefix(header)){
+      job.workbook=true;await classifyData(job);return;
+    }
     if(file.size>INPUT_LIMIT)throw Error('CAD preview accepts files up to 2 MiB.');
     job.format = detectFormat(header);
     if(!job.format&&looksDelimited(file,header)){await classifyData(job);return;}
@@ -901,12 +937,13 @@ async function intake(files){
       continue;
     }
     if(file.size>INPUT_LIMIT){
-      let image=false;
-      try{image=rasterPrefix(new Uint8Array(await file.slice(0,12).arrayBuffer()));}catch{}
+      let image=false,workbook=false;
+      try{const head=new Uint8Array(await file.slice(0,12).arrayBuffer());image=rasterPrefix(head);workbook=workbookFile(file)||zipPrefix(head);}catch{}
       if(epoch!==intakeEpoch||source.disabled)return;
-      if(!image){
+      if(!image&&(!workbook||file.size>WORKBOOK_INPUT)){
+        if(workbook){skipped.push(file.name+' exceeds the 4 MiB XLSX limit.');continue;}
         const type=dataFile(file)||jsonFile(file)?'structured text':'CAD';
-        skipped.push(file.name+' exceeds the 2 MiB '+type+' limit. Only PNG, JPEG and WebP can be larger.');continue;
+        skipped.push(file.name+' exceeds the 2 MiB '+type+' limit. Use a smaller CAD or structured text source.');continue;
       }
       total=jobs.reduce((sum,job)=>sum+job.file.size,0);
     }

@@ -163,21 +163,31 @@ function rowText(row,sep){
     row.length===1&&value===''?'"'+value.replace(/"/g,'""')+'"':value).join(sep)+'\r\n';
 }
 export function convert(input,source,target,onStage=()=>{}){
-  const sep=target==='json'?null:separator(target);
   if(source!=='json')separator(source);
   if(source===target)throw Error('Choose a different output format.');
   const {text,bom}=decode(input);
+  return {...convertRows(()=>records(text,source),target,onStage),bom};
+}
+
+export function summarizeRows(rows){
+  const collector=summarizer();
+  for(const row of rows)collector.row(row);
+  return collector.summary;
+}
+
+export function convertRows(sourceRows,target,onStage=()=>{}){
+  const sep=target==='json'?null:separator(target);
   const collector=summarizer();
   let at=performance.now();
   onStage('parsing');
-  for(const row of records(text,source))collector.row(row);
+  for(const row of sourceRows())collector.row(row);
   const parseMs=performance.now()-at;
   at=performance.now();
   onStage('serialising');
   const json=target==='json';
   const chunks=json?['[']:[];
   let length=json?3:0;
-  for(const row of records(text,source)){
+  for(const row of sourceRows()){
     const line=json?(chunks.length===1?'':',')+JSON.stringify(row):rowText(row,sep);
     if((length+=line.length)>LIMITS.output)throw Error('Delimited output exceeds 4 MiB.');
     chunks.push(line);
@@ -188,12 +198,12 @@ export function convert(input,source,target,onStage=()=>{}){
   if(bytes.byteLength>LIMITS.output)throw Error('Delimited output exceeds 4 MiB.');
   const serialiseMs=performance.now()-at;
   at=performance.now();
-  const check=records(output,target), want=records(text,source);
+  const check=records(output,target), want=sourceRows()[Symbol.iterator]();
   for(;;){
     const {value:a,done:end}=want.next(), {value:b,done:last}=check.next();
     if(end!==last||(!end&&(a.length!==b.length||a.some((field,i)=>field!==b[i]))))throw Error('Round-trip field validation failed. No output retained.');
     if(end)break;
   }
   const timings={parseMs,serialiseMs,validateMs:performance.now()-at};
-  return {bytes,summary:collector.summary,bom,timings};
+  return {bytes,summary:collector.summary,timings};
 }
