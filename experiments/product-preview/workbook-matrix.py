@@ -145,7 +145,7 @@ def run(origin,flavor,output,run_lo=False):
         reports={}
         workbook_path=None
         for src,raw in sources.items():
-            assert not any(x.endswith("/xlsx.mjs") for x in reqs) if workbook_path is None else True
+            if workbook_path is None:assert not any(x.endswith("/xlsx.mjs") for x in reqs)
             upload(raw,src)
             page.locator(".target").select_option("table-xlsx")
             expect(page.locator("#loss")).to_contain_text("literal text")
@@ -157,7 +157,9 @@ def run(origin,flavor,output,run_lo=False):
             dest="from-"+src+".xlsx";v=save("#download",dest);validate(v,rows)
             workbook_path=d/dest
             reports[src]=len(v)
-        assert any(x.endswith("/xlsx.mjs") for x in reqs)
+        # Firefox does not consistently surface worker-module requests to context.route.
+        # Chromium gives positive lazy-load network evidence; all runtimes must export actual XLSX.
+        if flavor=="chromium":assert any(x.endswith("/xlsx.mjs") for x in reqs)
         lo=libreoffice(workbook_path,d) if run_lo else None
         if flavor=="chromium":
             for name,w,h in [("desktop",1280,900),("tablet",768,1024),("mobile",390,844)]:
@@ -167,6 +169,11 @@ def run(origin,flavor,output,run_lo=False):
                 page.screenshot(path=str(output/("xlsx-"+name+".png")),full_page=True,animations="disabled")
             page.set_viewport_size({"width":1280,"height":900})
 
+        max_cells=[["x"*32767, "\\n"*253]]
+        upload(json.dumps(max_cells).encode(),"json")
+        page.locator(".target").select_option("table-xlsx");page.locator("#convert").click()
+        expect(page.locator(".job")).to_have_attribute("data-state","done")
+        validate(save("#download","cell-boundaries.xlsx"),max_cells)
         upload(b"[]","json");page.locator(".target").select_option("table-xlsx");page.locator("#convert").click()
         expect(page.locator(".job")).to_have_attribute("data-state","done");validate(save("#download","empty.xlsx"),[])
         for value,error in [(b'[[]]',"Zero-field record"),(b'[["x"],[]]',"Zero-field record"),
