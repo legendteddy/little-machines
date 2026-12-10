@@ -290,6 +290,14 @@ def run(origin, flavor, output, include_json=False):
                 expect(page.locator("#convert")).to_be_disabled()
             assert val("Object.prototype.polluted===undefined")
             # A valid delimited source may expand on JSON escaping; refuse before any download.
+            growth=("\u0001"*60000+"\n").encode()*8
+            upload(growth,"crosses-limit.csv");choose("csv")
+            page.locator(".target").select_option("table-json");page.locator("#convert").click()
+            expect(page.locator("#data-reimport")).to_contain_text("cannot be re-imported")
+            grown=save("#download","grown.json")
+            assert 2097152<len(grown)<4194304 and json.loads(grown)==[["\u0001"*60000]]*8
+            page.locator("#source").set_input_files(file(grown,"grown.json"))
+            expect(page.locator("#intake-note")).to_contain_text("2 MiB")
             output_heavy=("\u0001"*60000+"\n").encode()*16
             upload(output_heavy,"escape-expansion.csv");choose("csv")
             page.locator(".target").select_option("table-json");page.locator("#convert").click()

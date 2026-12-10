@@ -65,7 +65,7 @@ jobs:
           set -euo pipefail
           python3 experiments/product-preview/build.py /tmp/little-machines-site --with-source
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --screenshots /tmp/product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
-          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --table-matrix --evidence /tmp/candidate-table-evidence
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --matrix chromium --table-matrix --include-json --evidence /tmp/candidate-table-evidence
           echo 'Portable preview only; previous AutoCAD evidence retained, no new proprietary tests or release qualification.'
           echo 'Exact source and licence bundle tested; no engine artifacts uploaded to GitHub.'
       - name: Install official pinned Pages CLI without deployment credentials
@@ -79,10 +79,10 @@ jobs:
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --live-url https://little-machines-651.pages.dev --screenshots /tmp/live-product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
-      - name: Verify live CSV, TSV and mixed downloads with independent parser
+      - name: Verify live CSV, TSV, JSON and mixed downloads using independent parsers
         run: |
           set -euo pipefail
-          /tmp/product-venv/bin/python experiments/product-preview/delimited-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-table-evidence
+          /tmp/product-venv/bin/python experiments/product-preview/delimited-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-table-evidence --include-json
       - name: Upload live table screenshots and measurements
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

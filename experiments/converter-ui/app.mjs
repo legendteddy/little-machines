@@ -228,6 +228,7 @@ for(const id of ['raster-quality','raster-width','raster-height','raster-resize'
 element('raster-source').addEventListener('load',()=>element('raster-preview-error').hidden=true);
 element('raster-source').addEventListener('error',()=>element('raster-preview-error').hidden=false);
 const DATA_OUTPUT=4*1024*1024;
+const reimportWarning='This output exceeds 2 MiB. You can download it, but it cannot be re-imported into this converter as one file.';
 let dataScan=Promise.resolve(), lastTable=null, lastHeader=false;
 const dataFile=file=>/\.(csv|tsv)$/i.test(file.name)||/^(text\/csv|text\/tab-separated-values)$/i.test(file.type);
 const jsonFile=file=>/\.json$/i.test(file.name)||/^application\/json$/i.test(file.type);
@@ -326,6 +327,9 @@ function showData(job){
     job.format==='json'?'Only row arrays of strings are accepted. Output uses UTF-8 without BOM and CRLF between records.':
     'Cell text and order stay unchanged. CSV/TSV output uses UTF-8 without BOM and CRLF between records.';
   const ready=summary&&!summary.error;
+  const reimport=element('data-reimport');
+  reimport.hidden=!job.result||job.result.outputBlob.size<=INPUT_LIMIT;
+  reimport.textContent=reimport.hidden?'':reimportWarning;
   element('data-stats').hidden=!ready;
   element('data-risks').hidden=!ready||!summary.ragged;
   header.checked=!!job.dataHeader;
@@ -385,6 +389,7 @@ async function acceptData(job,d,run){
     counts:{records:s.rows,maxFields:s.columns,cells:s.cells,formulaLike:s.risky,ragged:s.ragged},timings:d.timings,
     validation:{status:'field-values-and-record-order',checks:['Canonical output was reparsed and every field and record matched the input','No cell transformations were applied']},
     details:{warnings:[d.format==='json'?'All values are strings, including text that may look like spreadsheet formulas.':spreadsheetWarning]}};
+  if(outputBlob.size>INPUT_LIMIT)record.details.warnings.push(reimportWarning);
   if(job.request.checksum){
     const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
     record.input.sha256=await hash(await job.file.arrayBuffer());record.output.sha256=await hash(d.bytes);
