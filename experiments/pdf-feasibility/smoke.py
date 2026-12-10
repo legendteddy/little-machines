@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw
 from playwright.sync_api import expect, sync_playwright
 from fontTools import subset
 from fontTools.ttLib import TTFont
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import Color
 
@@ -131,9 +131,12 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
             assert page.evaluate("window.innerWidth") == width
             assert page.evaluate("document.documentElement.scrollWidth") == width
             page.screenshot(path=screenshot_dir / ("pdf-prototype-" + label + ".png"), full_page=True)
-    chooser.set_input_files(root / "annotated.pdf")
-    expect(banner).to_contain_text("unsupported", timeout=13000, ignore_case=True)
-    expect(page.get_by_role("link",name="Download PDF")).to_be_hidden()
+    for name, expected in (("annotated.pdf", "unsupported"), ("encrypted.pdf", "encrypted"),
+                           ("bad.pdf", "damaged"), ("too-many-pages.pdf", "page count"),
+                           ("large-index.pdf", "limit")):
+        chooser.set_input_files(root / name)
+        expect(banner).to_contain_text(expected, timeout=13000, ignore_case=True)
+        expect(page.get_by_role("link",name="Download PDF")).to_be_hidden()
     chooser.set_input_files({"name": "oversized.pdf", "mimeType": "application/pdf", "buffer": b"0" * (4 * 1024 * 1024 + 1)})
     expect(banner).to_contain_text("size and file limits")
     expect(page.get_by_role("link", name="Download PDF")).to_be_hidden()
@@ -152,7 +155,7 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
     assert all(method == "GET" and url in {base + "/" + name for name in static}
                for method, url in requested), requested
     page.close()
-    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": True, "inputLimitRejected": True}
+    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": True, "inputLimitRejected": True, "structuralIndexLimitRejected": True}
 
 
 def main():
@@ -175,6 +178,18 @@ def main():
         with fitz.open(root / "mupdf.pdf") as annotated:
             annotated[0].add_text_annot((100, 100), "Synthetic review note")
             annotated.save(root / "annotated.pdf")
+        encrypted = PdfWriter(clone_from=root / "mupdf.pdf")
+        encrypted.encrypt("test fixture")
+        encrypted.write(root / "encrypted.pdf")
+        (root / "bad.pdf").write_bytes(b"%PDF-1.7\nThis synthetic file has no PDF structure.\n")
+        page_count = PdfWriter()
+        for _ in range(101):
+            page_count.add_blank_page(12, 12)
+        page_count.write(root / "too-many-pages.pdf")
+        large_index = PdfWriter()
+        large_index.add_blank_page(12, 12)
+        large_index.add_metadata({"/Title": '"' * (2 * 1024 * 1024 + 100)})
+        large_index.write(root / "large-index.pdf")
         for name in ("smoke.html", "smoke.mjs", "smoke.worker.js", "prototype.html", "prototype.css",
                      "prototype.mjs", "prototype-assets.worker.js", "engine.worker.js", "contract.mjs"):
             (root / name).write_bytes(Path(__file__).with_name(name).read_bytes())

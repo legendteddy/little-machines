@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: pdf-feasibility
+  group: pdf-feasibility-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   pdf:

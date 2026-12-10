@@ -35,12 +35,28 @@ self.onmessage = async ({data}) => {
         printErr() { issue = true; }
       });
       for (const [path, file] of inputs) core.FS.writeFile(path, new Uint8Array(file));
-      let status;
+      // Cap writes before the in-memory file can grow, not only before transfer.
+      // This relies on the hash-pinned Emscripten MEMFS implementation.
+      const node = core.FS.create(output);
+      const original = node.stream_ops;
+      let exhausted = false, status;
+      node.stream_ops = {
+        ...original,
+        write(stream, buffer, offset, length, position, canOwn) {
+          if (!Number.isSafeInteger(position) || position < 0 || length < 0 || length > limit - position) {
+            exhausted = true;
+            throw Error('Output write budget exceeded.');
+          }
+          return original.write(stream, buffer, offset, length, position, canOwn);
+        }
+      };
       try { status = core.callMain([...parserArgs, ...args]); }
       catch (e) {
+        if (exhausted) throw Error('The PDF exceeded a processing or output limit.');
         if (typeof e.status !== 'number') throw Error('PDF processing stopped within the engine.');
         status = e.status;
       }
+      if (exhausted || core.FS.lookupPath(output).node !== node) throw Error('The PDF exceeded the output write budget.');
       if (status !== 0 || issue) throw Error('The PDF is damaged, encrypted, or outside the supported profile.');
       const stat = core.FS.stat(output);
       if (stat.size <= 0 || stat.size > limit) throw Error('The PDF exceeded a processing or output limit.');
