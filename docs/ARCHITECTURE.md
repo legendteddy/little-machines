@@ -80,6 +80,8 @@ Container preflight runs before decode (8 MiB per raster input, 4096 px per edge
 
 Browser compatibility and measured colour behaviour are recorded in the [cross-browser handover](IMPLEMENTATION-HANDOVER.md#cross-browser-maturity-current-verified-public-preview). Native JPEG colour management varies by runtime; PNG embedded profiles are intentionally skipped. The hosted independent decoder tests measure representative outcomes, and the UI recommends sRGB originals for colour-critical work. The worker remains disposable for bounded cancellation; preview validation and safety limits are not traded for startup speed.
 
-### Bounded CSV and TSV candidate
+### Bounded CSV and TSV preview
 
-The delimited route recognises only comma/tab UTF-8 text, asks for a delimiter when structure is ambiguous, and reuses the bounded queue and ZIP. Serial inspection and active conversion run in network-denied workers. Each value and record is checked against reparsed output; preview fields are inert text, and spreadsheet formula indicators are warnings, not transformations. [Dialect, evidence and limits](IMPLEMENTATION-HANDOVER.md#structured-data-candidate-not-deployed). This branch work is not public deployment approval.
+The delimited route recognises only comma/tab UTF-8 text, asks for a delimiter when structure is ambiguous, and reuses the bounded queue and ZIP. Serial inspection and active conversion run in network-denied workers. Each value and record is checked against reparsed output; preview fields are inert text, and spreadsheet formula indicators are warnings, not transformations. [Dialect, evidence and limits](IMPLEMENTATION-HANDOVER.md#structured-data-live-csv-and-tsv). The live release uses the existing protected preview workflow.
+
+The unreleased tabular JSON operation uses bounded arrays of string arrays and rejects objects/non-string cells before token decoding. It inherits queue, worker, ZIP and limits without changing CAD or raster. See the [contract](IMPLEMENTATION-HANDOVER.md#tabular-json-candidate-not-deployed).

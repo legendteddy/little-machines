@@ -25,7 +25,7 @@ def fixture(rows, delim, bom=False, ending="\r\n"):
 def file(raw, name):
     return {"name":name,"mimeType":"application/octet-stream","buffer":raw}
 
-def run(origin, flavor, output):
+def run(origin, flavor, output, include_json=False):
     rows=[["ID","Name","Name","","Notes"],["000123","中文","  spaced  ","2026-12-10","1.230"],
           ["123456789012345678901","a,b","c\td",'quote "inside"',"line 1\r\nline 2"],
           ["=1+2","  @formula","-003",'<script>unsafe</script>',"😄"],
@@ -163,7 +163,9 @@ def run(origin, flavor, output):
         expect(page.locator("#convert")).to_be_disabled()
         # Empty binary/JSON files are not part of this converter.
         upload(b'{"a":1,"b":2}',"data.json")
-        expect(page.locator(".job-status")).to_have_text("Format not recognised")
+        if page.locator(".job-status").inner_text()!="Format not recognised":
+            expect(page.locator(".job-status")).to_contain_text("array of row arrays")
+        expect(page.locator("#convert")).to_be_disabled()
         print("DELIMITED_DIALECT",flavor,"both directions, ambiguity, empty and malformed",flush=True)
 
         # ~2 MiB, ~37k rows, exact external ordering check; cancel at two real worker phases.
@@ -226,6 +228,125 @@ def run(origin, flavor, output):
         result={"browser":flavor,"version":browser.version,"directions":"2/2 plus independent round trips",
                 "large_preview_ready_ms":preview_ms,"large_worker_ms":report["timings"],"limits":batch_stats,
                 "mixed_batch_ms":batch_ms,"external_requests":len(external)}
+        if include_json:
+            page.goto(base)
+            structured=[rows[0],*rows[1:],["__proto__","constructor","prototype","false","null"],
+                        ["0007","900719925474099312345","𠀀","a\n b","\u0001"]]
+            for src,sep in (("csv",","),("tsv","\t")):
+                upload(fixture(structured,sep,True),"source."+src)
+                page.locator(".target").select_option("table-json")
+                expect(page.locator("#loss")).to_contain_text("Every field becomes a JSON string")
+                page.locator("#convert").click()
+                expect(page.locator(".job")).to_have_attribute("data-state","done")
+                got=save("#download","data.json")
+                assert not got.startswith(b"\xef\xbb\xbf") and json.loads(got)==structured
+                rec=json.loads(save("#report","structured.json"))
+                assert rec["output"]["representation"]=="array-of-string-arrays"
+                expect(page.locator("#data-preview")).to_contain_text("<script>")
+                assert page.locator("#data-preview script").count()==0
+                assert val("Object.prototype.polluted===undefined")
+            if flavor=="chromium":
+                for name,w,h in (("desktop",1280,900),("tablet",768,1024),("mobile",390,844)):
+                    page.set_viewport_size({"width":w,"height":h})
+                    assert page.evaluate("innerWidth")==w and page.evaluate("document.documentElement.scrollWidth")<=w
+                    page.screenshot(path=str(output/("json-"+name+".png")),full_page=True,animations="disabled")
+                page.set_viewport_size({"width":1280,"height":900})
+            first=b"\xef\xbb\xbf"+json.dumps(structured,ensure_ascii=False,indent=1).encode()
+            for to,result_sep in (("csv",","),("tsv","\t")):
+                upload(first,"neutral.txt")
+                expect(page.locator(".job-status")).to_contain_text("Tabular JSON")
+                page.locator(".target").select_option("table-"+to)
+                expect(page.locator("#loss")).to_contain_text("potentially formula-like")
+                raw,_,_=convert(to,structured)
+                assert reference(raw,result_sep)==structured
+                upload(raw,"roundtrip."+to)
+                page.locator(".target").select_option("table-json")
+                page.locator("#convert").click()
+                expect(page.locator(".job")).to_have_attribute("data-state","done")
+                assert json.loads(save("#download","roundtrip.json"))==structured
+            upload(b"[]","empty.json")
+            empty,_,_=convert("csv",[]);assert not empty
+            upload(b'','empty.tsv');choose("tsv")
+            page.locator(".target").select_option("table-json");page.locator("#convert").click()
+            expect(page.locator(".job")).to_have_attribute("data-state","done")
+            assert json.loads(save("#download","empty.json"))==[]
+            rejet=[
+                (b'[["__proto__",{"polluted":"yes"}]]',"must be strings"),
+                (b'{"a":"1","a":"2"}',"array of row arrays"),
+                (b'[{"__proto__":{"polluted":"yes"}}]',"array of row arrays"),
+                (b'[[null]]',"must be strings"),(b'[[true]]',"must be strings"),
+                (b'[[1234567890123456789012345]]',"must be strings"),
+                (b'[[["nested"]]]',"must be strings"),
+                (b'[["a",]]',"must be strings"),(b'["a"]',"array of row arrays"),
+                (b'[["\\uD800"]]',"Unpaired Unicode"),(b'[["\\uDC00"]]',"Unpaired Unicode"),
+                (b'[["\\u0000"]]',"NUL"),(b'[["x\xff"]]',"Invalid UTF-8"),
+                (b'[["broken',"Unclosed JSON string"),(b'[]junk',"Unexpected content"),
+                (b'[["'+b'a'*65537+b'"]]',"65,536"),
+                (b'['*12000+b']'*12000,"must be strings"),
+            ]
+            for raw,reason in rejet:
+                upload(raw,"malformed.json")
+                expect(page.locator(".job-status")).to_contain_text(reason)
+                expect(page.locator("#convert")).to_be_disabled()
+            assert val("Object.prototype.polluted===undefined")
+            # A valid delimited source may expand on JSON escaping; refuse before any download.
+            output_heavy=("\u0001"*60000+"\n").encode()*16
+            upload(output_heavy,"escape-expansion.csv");choose("csv")
+            page.locator(".target").select_option("table-json");page.locator("#convert").click()
+            expect(page.locator(".job-status")).to_contain_text("4 MiB")
+            expect(page.locator("#download")).to_be_hidden()
+
+            large_row=["00007", "中文𠀀", "  preserved  ",'quoted\tcell',"x"*30]
+            unit=json.dumps(large_row,ensure_ascii=False,separators=(",",":")).encode()
+            n=min(40000,(2097152-32)//(len(unit)+1))
+            assert n*len(large_row)<=250000
+            big_json=b"["+b",".join([unit]*n)+b"]"
+            assert 2000000<len(big_json)<2097152,len(big_json)
+            jpreview=upload(big_json,"near-limit.json")
+            expect(page.locator(".target")).to_have_value("table-csv")
+            assert page.locator("#data-preview tbody tr").count()==12
+            phases={}
+            for stage in ("parsing","serialising"):
+                page.evaluate("(s)=>{delQA.cancel=s}",stage)
+                page.locator("#convert").click()
+                expect(page.locator(".job")).to_have_attribute("data-state","cancelled")
+                assert val("delQA.workers")==0
+                expect(page.locator("#download")).to_be_hidden()
+                val("(delQA.worst=0)")
+                at=time.perf_counter();page.locator(".retry").click()
+                expect(page.locator(".job")).to_have_attribute("data-state","done")
+                phases[stage]={"retry_result_ms":round((time.perf_counter()-at)*1000,1),"worst_gap_ms":round(val("delQA.worst"),1)}
+                assert reference(save("#download","near.csv"),",")==[large_row]*n
+                if stage=="parsing":upload(big_json,"near-limit.json")
+            jreport=json.loads(save("#report","near-report.json"))
+            page.locator(".remove").click()
+            assert val("[delQA.workers,delQA.urls.size]")==[0,0]
+            page.goto(base);page.locator("#workspace").click()
+            page.locator("#source").set_input_files([file(source_csv,"records.csv"),file(first,"tabular.json"),
+                file(img.getvalue(),"raster.png"),file((Path(td)/"test.dxf").read_bytes(),"drawing.dxf")])
+            items=page.locator(".job")
+            expect(items.nth(0).locator(".target")).to_have_value("table-tsv")
+            expect(items.nth(1).locator(".target")).to_have_value("table-csv")
+            expect(items.nth(2).locator(".target")).to_have_value("image-webp")
+            expect(items.nth(3).locator(".target")).to_be_disabled()
+            items.nth(0).locator(".target").select_option("table-json")
+            items.nth(1).locator(".target").select_option("table-tsv")
+            page.locator("#allow-lab").check();items.nth(3).locator(".target").select_option("dxf-svg")
+            t=time.perf_counter();page.locator("#convert").click()
+            expect(page.locator("#queue-count")).to_contain_text("4 complete",timeout=16000)
+            mixed_ms=round((time.perf_counter()-t)*1000,1)
+            with ZipFile(BytesIO(save("#download-zip","json-mixed.zip"))) as z:
+                assert z.namelist()==["records-converted.json","tabular-converted.tsv","raster-converted.webp","drawing-converted.svg"]
+                assert z.testzip() is None
+                assert json.loads(z.read(z.namelist()[0]))==rows
+                assert reference(z.read(z.namelist()[1]),"\t")==structured
+                for idx,nm in enumerate(z.namelist(),1):
+                    assert z.read(nm)==save(f".job:nth-child({idx}) .job-download",f"json-entry-{idx}")
+            result["json"]={"directions":"4/4","near_input_bytes":len(big_json),"near_records":n,"preview_ms":jpreview,
+                            "worker_ms":jreport["timings"],"phase_retries":phases,"mixed_4_file_batch_ms":mixed_ms,
+                            "workers_after_removal":0,"external_requests":len(external)}
+            assert not external and not errors,(external,errors)
+            print("TABULAR_JSON_MATRIX "+json.dumps({"browser":flavor,"version":browser.version,**result["json"]}),flush=True)
         print("DELIMITED_MATRIX "+json.dumps(result),flush=True)
         (output/(flavor+".json")).write_text(json.dumps(result,indent=2)+"\n")
         browser.close()
@@ -233,4 +354,5 @@ def run(origin, flavor, output):
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("origin");parser.add_argument("browser");parser.add_argument("output",type=Path)
-    a=parser.parse_args();run(a.origin.rstrip("/"),a.browser,a.output)
+    parser.add_argument("--include-json",action="store_true")
+    a=parser.parse_args();run(a.origin.rstrip("/"),a.browser,a.output,a.include_json)

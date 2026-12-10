@@ -60,3 +60,33 @@ test('literal leading BOM-like cell text is not confused with a byte order mark'
   assert.equal(decode(r.bytes).bom,false);
   assert.deepEqual(rows(decode(r.bytes).text,'tsv'),[['\uFEFFliteral','2']]);
 });
+
+test('tabular JSON retains empty records, duplicate headers and all Unicode text',()=>{
+  const raw=bytes('\uFEFFhead,head,""\r\n\r\n""\r\n0007,12345678901234567890,"null"\r\n"中文\r\n𠀀"," true ",=2\r\n');
+  const want=rows(decode(raw).text,'csv');
+  const json=convert(raw,'csv','json');
+  assert.deepEqual(JSON.parse(decode(json.bytes).text),want);
+  assert.deepEqual(rows(decode(convert(json.bytes,'json','tsv').bytes).text,'tsv'),want);
+  assert.deepEqual(rows(' [[],[""],["a","b"]] ','json'),[[],[''],['a','b']]);
+  assert.equal(detect('[[ "a","b" ]]',true).format,'json');
+});
+test('tabular JSON fails closed before constructing objects or reading unsafe value types',()=>{
+  for(const s of ['{"a":1,"a":2}','[{"__proto__":"text"}]','[[null]]','[[true]]','[[900719925474099312345]]',
+    '[[["a"]]]','["a"]','[[{}]]','[["x",]]','[[],]','[["\\uD800"]]','[["\\uDC00"]]','[["\\u0000"]]','[]true',
+    '[["x\u0001y"]]']){
+    assert.throws(()=>rows(s,'json'),s);
+  }
+  assert.deepEqual(rows('[["__proto__","constructor","prototype","12","null","false","\\uD840\\uDC00"]]','json'),
+    [['__proto__','constructor','prototype','12','null','false','𠀀']]);
+  assert.equal({}.polluted,undefined);
+});
+test('tabular JSON has strict field and output budgets and stage checkpoints',()=>{
+  const s=JSON.stringify([['中'.repeat(LIMITS.field+1)]]);
+  assert.throws(()=>rows(s,'json'),/65,536/);
+  assert.throws(()=>rows(Array(12000).fill('[').join('')+'0'+']'.repeat(12000),'json'),/strings/);
+  const raw=bytes(('x,'+'\u0001'.repeat(60000)+'\n').repeat(30));
+  assert.throws(()=>convert(raw,'csv','json'),/4 MiB/);
+  const stages=[];
+  assert.deepEqual(JSON.parse(decode(convert(bytes(''), 'tsv','json',x=>stages.push(x)).bytes).text),[]);
+  assert.deepEqual(stages,['parsing','serialising']);
+});

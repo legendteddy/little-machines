@@ -6,7 +6,10 @@ self.onmessage=({data:r})=>{
     if(r.kind==='inspect'){
       const at=performance.now();
       const {text,bom}=decode(input);
-      self.postMessage({kind:'inspected',...detect(text),bom,inspectMs:performance.now()-at});
+      const signature=/^[\t\n\r ]*[\[{]/.test(text);
+      let result=detect(text,r.jsonNamed||signature);
+      if(!r.jsonNamed&&signature&&r.delimitedNamed&&result.choices.json.error)result=detect(text);
+      self.postMessage({kind:'inspected',...result,bom,inspectMs:performance.now()-at});
     }else if(r.kind==='convert'){
       const {bytes,summary,bom,timings}=convert(input,r.source,r.target,stage=>self.postMessage({kind:'progress',stage}));
       self.postMessage({kind:'converted',bytes:bytes.buffer,summary,bom,format:r.target,timings},[bytes.buffer]);

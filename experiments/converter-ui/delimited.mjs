@@ -17,6 +17,7 @@ export function decode(bytes){
 }
 
 export function* records(text,format){
+  if(format==='json'){yield* jsonRecords(text);return;}
   const sep=separator(format);
   let i=0,count=0,cells=0;
   const fail=(message,field)=>{throw Error('Record '+count+', field '+field+': '+message);};
@@ -64,6 +65,59 @@ export function* records(text,format){
   }
 }
 
+function* jsonRecords(text){
+  let i=0,rows=0,cells=0;
+  const ws=()=>{while(text[i]===' '||text[i]==='\t'||text[i]==='\r'||text[i]==='\n')i++;};
+  const need=(token,message)=>{ws();if(text[i++]!==token)throw Error(message);};
+  const first=()=>{ws();return text[i];};
+  const onlyStrings='Tabular JSON cells must be strings; nested values, objects, numbers, booleans and null are not converted.';
+  const rowError='Use a JSON array of row arrays. Object records and property keys are not supported.';
+  const string=()=>{
+    if(first()!=='"')throw Error(onlyStrings);
+    const start=i++;
+    for(;;){
+      if(i>=text.length)throw Error('Unclosed JSON string.');
+      if(i-start>6*LIMITS.field+1)throw Error('A field exceeds 65,536 UTF-16 code units.');
+      const c=text[i++];
+      if(c==='"')break;
+      if(c==='\\')i++;
+    }
+    let value;
+    try{value=JSON.parse(text.slice(start,i));}
+    catch{throw Error('Invalid JSON string escape or control character.');}
+    if(value.length>LIMITS.field)throw Error('A field exceeds 65,536 UTF-16 code units.');
+    if(value.includes('\0'))throw Error('NUL characters are not supported in tabular strings.');
+    for(const codePoint of value){
+      const u=codePoint.charCodeAt(0);
+      if(codePoint.length===1&&u>=0xd800&&u<=0xdfff)throw Error('Unpaired Unicode surrogate in JSON string.');
+    }
+    return value;
+  };
+  need('[',rowError);
+  if(first()!==']'){
+    for(;;){
+      if(++rows>LIMITS.rows)throw Error('Input exceeds 50,000 records.');
+      need('[',rowError);
+      const row=[];
+      if(first()!==']'){
+        for(;;){
+          if(row.length>=LIMITS.columns)throw Error('A record exceeds 256 fields.');
+          if(++cells>LIMITS.cells)throw Error('Input exceeds 250,000 cells.');
+          row.push(string());
+          if(first()!==',')break;
+          i++;
+        }
+      }
+      need(']','Expected a comma or the end of a JSON row.');
+      yield row;
+      if(first()!==',')break;
+      i++;
+    }
+  }
+  need(']','Expected a comma or the end of the JSON table.');
+  if(first()!==undefined)throw Error('Unexpected content after the JSON table.');
+}
+
 function summarizer(){
   const s={rows:0,columns:0,minColumns:null,cells:0,ragged:false,risky:0,multipleFields:false,preview:[],shortened:false};
   return {summary:s, row(row){
@@ -90,7 +144,11 @@ export function inspect(text,format){
   return collector.summary;
 }
 
-export function detect(text){
+export function detect(text,jsonOnly=false){
+  if(jsonOnly){
+    try{return {format:'json',choices:{json:inspect(text,'json')}};}
+    catch(error){return {format:'json',choices:{json:{error:error.message}}};}
+  }
   const choices={};
   for(const f of ['csv','tsv']){
     try{choices[f]=inspect(text,f);}
@@ -105,9 +163,9 @@ function rowText(row,sep){
     row.length===1&&value===''?'"'+value.replace(/"/g,'""')+'"':value).join(sep)+'\r\n';
 }
 export function convert(input,source,target,onStage=()=>{}){
-  const sep=separator(target);
-  separator(source);
-  if(source===target)throw Error('Choose the other delimiter as the output.');
+  const sep=target==='json'?null:separator(target);
+  if(source!=='json')separator(source);
+  if(source===target)throw Error('Choose a different output format.');
   const {text,bom}=decode(input);
   const collector=summarizer();
   let at=performance.now();
@@ -116,13 +174,15 @@ export function convert(input,source,target,onStage=()=>{}){
   const parseMs=performance.now()-at;
   at=performance.now();
   onStage('serialising');
-  const chunks=[];
-  let length=0;
+  const json=target==='json';
+  const chunks=json?['[']:[];
+  let length=json?3:0;
   for(const row of records(text,source)){
-    const line=rowText(row,sep);
+    const line=json?(chunks.length===1?'':',')+JSON.stringify(row):rowText(row,sep);
     if((length+=line.length)>LIMITS.output)throw Error('Delimited output exceeds 4 MiB.');
     chunks.push(line);
   }
+  if(json)chunks.push(']\n');
   const output=chunks.join('');
   const bytes=encoder.encode(output);
   if(bytes.byteLength>LIMITS.output)throw Error('Delimited output exceeds 4 MiB.');

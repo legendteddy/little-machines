@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
-            --matrix chromium chrome edge firefox webkit --table-matrix --evidence /tmp/delimited-evidence
+            --matrix chromium chrome edge firefox webkit --table-matrix --include-json --evidence /tmp/delimited-evidence
       - name: Upload synthetic delimited-data measurements and captures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

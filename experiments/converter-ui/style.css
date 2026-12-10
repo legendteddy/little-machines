@@ -150,4 +150,4 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-
 #data-preview tbody th{font-variant-numeric:tabular-nums}
 @media(max-width:480px){#data-settings summary{min-height:44px}}
 
-#data-preview tr>:first-child{min-width:60px}
+#data-preview tr>:first-child{min-width:64px;white-space:nowrap;width:1%}
