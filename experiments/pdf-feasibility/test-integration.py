@@ -16,6 +16,9 @@ HERE = Path(__file__).parent
 spec = importlib.util.spec_from_file_location("preview", HERE / "local-preview.py")
 preview = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(preview)
+policy_spec = importlib.util.spec_from_file_location("verify_assets", HERE / "verify-assets.py")
+verify_assets = importlib.util.module_from_spec(policy_spec)
+policy_spec.loader.exec_module(verify_assets)
 
 def test(engine, renderer, executable, screens, probe=False):
     if probe:
@@ -74,6 +77,7 @@ def test(engine, renderer, executable, screens, probe=False):
             Thread(target=server.serve_forever,daemon=True).start()
             try:
                 base = f"http://127.0.0.1:{server.server_port}"
+                verify_assets.compare(base, site, [], loopback=True)
                 with pw.chromium.launch(executable_path=executable) as browser:
                     page = browser.new_page()
                     requested = []
