@@ -298,7 +298,12 @@ function showData(job){
   const header=element('data-header'), table=element('data-preview');
   const info=job?.dataInfo, summary=info?.choices[job?.format];
   opts.hidden=!job?.data;
-  if(!job?.data)return;
+  if(!job?.data){
+    if(lastTable){table.replaceChildren();lastTable=null;}
+    element('data-stats').textContent='';
+    element('data-risks').textContent='';
+    return;
+  }
   ambiguity.hidden=!info;
   if(info){
     const disclosure=element('data-settings');
@@ -503,7 +508,8 @@ function syncControls() {
     : !allowLab.checked&&jobs.some(j=>!j.raster&&!j.data&&j.state==='detected'&&j.hasTargets)?'Enable manual laboratory routes to select a CAD operation.'
     : jobs.some(j=>j.data&&j.state==='detected'&&!j.format)?'Choose a source delimiter in Review & output.'
     : jobs.some(j=>j.state==='detected'&&j.hasTargets)?'Choose a target for each file you want to process.'
-    : done?'Outputs are ready to download. Fidelity remains unverified.'
+    : done?jobs.filter(j=>j.result).every(j=>j.data)?'Outputs ready. Field values and record order checked.':
+      'Outputs are ready to download. See each file’s validation notes.'
     : failed||cancelled?'Review the message for each affected file. Retry where available.'
     : 'No compatible operation is selected.';
   element('queue-section').hidden=!jobs.length;
@@ -540,7 +546,7 @@ function syncControls() {
       job.download.href=job.result.outputUrl;
       job.download.download=outputFilename(job);
       job.download.textContent='Download '+labels[job.result.format];
-      job.download.setAttribute('aria-label','Download '+labels[job.result.format]+' for '+job.file.name+' (unverified)');
+      job.download.setAttribute('aria-label','Download '+labels[job.result.format]+' for '+job.file.name+(job.data?' (fields and record order checked)':' (unverified)'));
     }else{job.download.removeAttribute('href');job.download.removeAttribute('download');}
     job.retry.hidden = !['failed', 'cancelled'].includes(job.state) || !jobRoute(job);
     job.cancel.hidden = !immovable;
@@ -972,11 +978,12 @@ zipButton.addEventListener('click',async()=>{
     const url=archiveUrl=URL.createObjectURL(zip);
     const link=document.createElement('a');
     link.href=url;
-    link.download='little-machines-lab-outputs.zip';
+    link.download=entries.some(e=>e.job.data)?'little-machines-outputs.zip':'little-machines-lab-outputs.zip';
     document.body.append(link);
     try{link.click();}
     finally{link.remove();archiveTimer=setTimeout(()=>{URL.revokeObjectURL(url);archiveUrl=null;},30000);}
-    zipStatus.textContent='ZIP requested: '+entries.length+' completed outputs. Fidelity remains unverified.';
+    zipStatus.textContent='ZIP requested: '+entries.length+' completed outputs. '+
+      (entries.some(e=>e.job.data)?'See each file’s validation notes.':'Fidelity remains unverified.');
   }catch{
     zipStatus.hidden=false;
     zipStatus.textContent='Could not build the ZIP. Individual downloads are still available.';

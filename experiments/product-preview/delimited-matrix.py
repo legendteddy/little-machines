@@ -159,8 +159,7 @@ def run(origin, flavor, output):
         preview_ms=upload(big,"near-limit.csv")
         expect(page.locator("#data-stats")).to_contain_text("records")
         assert page.locator("#data-preview tbody tr").count()==12
-        val("(delQA.worst=0)")
-        frames_before=val("delQA.frames")
+
         for stage in ("parsing","serialising"):
             page.evaluate("(stage)=>{delQA.cancel=stage}",stage)
             page.locator("#convert").click()
@@ -168,14 +167,19 @@ def run(origin, flavor, output):
             expect(page.locator("#download")).to_be_hidden()
             assert val("delQA.workers")==0 and val("delQA.stages.at(-1)") in (stage,"serialising"),(stage,val("delQA.stages"))
             # Retry once and download, then reload the same input for the next phase.
+            val("(delQA.worst=0)")
+            frames_before=val("delQA.frames")
+            at_preview=time.perf_counter()
             page.locator(".retry").click()
             expect(page.locator(".job")).to_have_attribute("data-state","done",timeout=13000)
+            ready_stats={"conversion_to_result_ms":round((time.perf_counter()-at_preview)*1000,1),
+                         "max_timer_gap_ms":round(val("delQA.worst"),1),"animation_frames":val("delQA.frames")-frames_before}
             assert reference(save("#download","retried.tsv"),"\t")==[original]*repeat
             assert val("delQA.workers")==0
             if stage=="parsing":upload(big,"near-limit.csv")
         report=json.loads(save("#report","large-report.json"))
         batch_stats={"input_bytes":len(big),"records":repeat,
-                     "max_timer_gap_ms":round(val("delQA.worst"),1),"animation_frames":val("delQA.frames")-frames_before,
+                     **ready_stats,
                      "workers_after_retry":val("delQA.workers"),"peak_count_observed":val("delQA.high")}
         page.locator(".remove").click()
         assert val("delQA.urls.size")==0
@@ -194,7 +198,9 @@ def run(origin, flavor, output):
         at=time.perf_counter();page.locator("#convert").click()
         expect(page.locator("#queue-count")).to_contain_text("3 complete",timeout=16000)
         batch_ms=round((time.perf_counter()-at)*1000,1)
-        with ZipFile(BytesIO(save("#download-zip","mixed.zip"))) as archive:
+        try:zip_bytes=save("#download-zip","mixed.zip")
+        except Exception as failure:raise AssertionError(page.locator("#zip-status").inner_text()) from failure
+        with ZipFile(BytesIO(zip_bytes)) as archive:
             assert archive.testzip() is None
             assert archive.namelist()==["records-converted.tsv","raster-converted.webp","drawing-converted.svg"]
             assert reference(archive.read(archive.namelist()[0]),"\t")==rows
