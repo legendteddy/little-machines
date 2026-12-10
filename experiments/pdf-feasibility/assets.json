@@ -1,0 +1,230 @@
+{
+  "/": {
+    "bytes": 1261,
+    "sha256": "447e2a3b3e7034f0b480f9c8f9b78c5049f7cfe023c536bd7be94dcd18e502dc"
+  },
+  "/cad-reuse/asset-loader.worker.mjs": {
+    "bytes": 1248,
+    "sha256": "e3d674c8ba401f985c5ae1b4309fdcf75c420f018cd376b027648a2d26fbe833"
+  },
+  "/cad-reuse/dist/acadrust.js": {
+    "bytes": 13083,
+    "sha256": "1c342ee022a2ee6e8fd5f766bffad8d6f380c7d86fafe1410857a9e18ceadd08"
+  },
+  "/cad-reuse/dist/acadrust_bg.wasm": {
+    "bytes": 5738684,
+    "sha256": "b70ba2e20d18a2b0ee49f42c4f6f6349fa9e8ee168d4ee92545550c6da145ae8"
+  },
+  "/cad-reuse/dist/availability.mjs": {
+    "bytes": 408,
+    "sha256": "6d95c0f2758a4cd90c41a9cc72b8e249a6ca091b5ac6bd5249436ecd4a4d05d2"
+  },
+  "/cad-reuse/dist/craft.js": {
+    "bytes": 10982,
+    "sha256": "ecca88ab1a28e132a213db1d6967550fd79325786e902201d1818a4546263ec8"
+  },
+  "/cad-reuse/dist/craft_bg.wasm": {
+    "bytes": 337595,
+    "sha256": "1e3d3646d78cadfb1c2823ebf79b815f1f3659d606648b0566def4f0d93fb6c7"
+  },
+  "/cad-reuse/hybrid.mjs": {
+    "bytes": 5205,
+    "sha256": "d2ba138a9bda5ac0028c6abe58429fc33e3211c3b561a1a9a01e9bdec2545d8c"
+  },
+  "/cad-reuse/load-assets.mjs": {
+    "bytes": 909,
+    "sha256": "af4ae24fde203d58ff60d01f8073c759fd145bd727763742ce11d9c1070fdc1b"
+  },
+  "/converter/": {
+    "bytes": 11933,
+    "sha256": "8b020e99d87ec7ce1b18bbae8bf41147167399f30e0c499afaae819c3ba670df"
+  },
+  "/converter/app.mjs": {
+    "bytes": 61026,
+    "sha256": "393d8348c1a7a8b6dd976d338f5dfda7cb1f35acfe1e136fdd5bdaed72768265"
+  },
+  "/converter/delimited.mjs": {
+    "bytes": 8749,
+    "sha256": "249c6cdee795f856e45e389857a586e538d4978869234a4873566731d59272c4"
+  },
+  "/converter/delimited.worker.mjs": {
+    "bytes": 2688,
+    "sha256": "2ff1fa29cc4fd4cf81ffb2ecc91839e663013e76b83206a5fb7cc469e68eeef7"
+  },
+  "/converter/dxf-inspect.mjs": {
+    "bytes": 4261,
+    "sha256": "d1f31c941cda52142e4e60a2c317c83735b72d6cb92bc61eeddc3ad9041273f4"
+  },
+  "/converter/operations.mjs": {
+    "bytes": 25331,
+    "sha256": "63764999f608a3ce3aedea6d4e69e0f61c55f5c7265de3dcad00c9bca7850a55"
+  },
+  "/converter/qa-q03/build-identity.mjs": {
+    "bytes": 316,
+    "sha256": "c9e402536de0e864e2dc571b34ffa740dba42021fe631018f07856bc91ef23c3"
+  },
+  "/converter/raster.mjs": {
+    "bytes": 5707,
+    "sha256": "ac6fb2ed70d85302922878d74df7a5a7f16ba620640de599d656fd452004b663"
+  },
+  "/converter/raster.worker.mjs": {
+    "bytes": 3273,
+    "sha256": "be18dee1900d8f777eea74901ec2333c2015c8b3d2da28318765f3f7c79a6bce"
+  },
+  "/converter/style.css": {
+    "bytes": 15356,
+    "sha256": "255965f8f2b0f632e663f0f560201496404beeb1b1e95d4a7a63830bf4576ac0"
+  },
+  "/converter/svg-output.mjs": {
+    "bytes": 4122,
+    "sha256": "a54a01c34b271f45986ac82f8a01c3bbfc534df6e3e62f8641100dac5b009d73"
+  },
+  "/converter/worker.mjs": {
+    "bytes": 788,
+    "sha256": "9a893333ddf9d368ee7720cf2fbda172c593a052b3a4afb6955625d4b8dd5560"
+  },
+  "/converter/xlsx-archive.mjs": {
+    "bytes": 4598,
+    "sha256": "7d99befbd84c914bf7257c4cdb028cab8b81bd0c09489b3c1c1b0a04e26d676c"
+  },
+  "/converter/xlsx-import.mjs": {
+    "bytes": 13808,
+    "sha256": "73978ae4a7b5dfc44ac4abb4b755a41a92120c9e5681a421fecd008de24861ce"
+  },
+  "/converter/xlsx.mjs": {
+    "bytes": 4696,
+    "sha256": "43d92458a78518b074546737eef142b24d20378120642a3ab4550d529f922930"
+  },
+  "/converter/zip.mjs": {
+    "bytes": 2827,
+    "sha256": "26bbcc8610f9dc00d3d31f8d115236243b24b4dd9cd86c17612c6f7a380355a7"
+  },
+  "/dxf-svg/dxf-svg.mjs": {
+    "bytes": 14383,
+    "sha256": "87d97407999f91e98be07120d967c91a35e4d958882df918e640ecc777b06362"
+  },
+  "/licenses/BUILD-SOURCE.txt": {
+    "bytes": 1946,
+    "sha256": "1f098b1a9cbb6c966c2472eb1bcd4673b38de48cca2656489f4d73ad0c64b54e"
+  },
+  "/licenses/GPL-3.0.txt": {
+    "bytes": 35149,
+    "sha256": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+  },
+  "/licenses/THIRD-PARTY-NOTICES.txt": {
+    "bytes": 694612,
+    "sha256": "61f1b9862d76309ba4059fe832ecd10af36f26062c842b65e6506bde61a4b318"
+  },
+  "/licenses/craft-libs-source.zip": {
+    "bytes": 267148,
+    "sha256": "d1230b0140c1fc68a5bfbb0ecdc011c5a01c38f4fcc4cbb6e11926f5c26aba89"
+  },
+  "/licenses/dependency-inventory.json": {
+    "bytes": 27272,
+    "sha256": "9ad46e9db9393061c48f4671af46bddef1ee8e2a1edfd1381365b678ead19261"
+  },
+  "/licenses/little-machines-source.zip": {
+    "bytes": 123663,
+    "sha256": "b1a7c7f4f39dc25b202a2e746e04e44bdb8c4787f56bb728736ec6e65b67c2ce"
+  },
+  "/svg-dxf/svg-dxf.mjs": {
+    "bytes": 14082,
+    "sha256": "f5f2434fc1ccedc1886e91993b404ae3f8c55380b79ea1ffdac134189bc32927"
+  },
+  "/converter/pdf-pages/": {
+    "bytes": 2379,
+    "sha256": "cb2bfd276da7a11fc10fb9ca3814a5265513187c75b9deb9d3467698c4ca0cd7"
+  },
+  "/converter/pdf-pages/contract.mjs": {
+    "bytes": 8055,
+    "sha256": "6097cfe217619cc546020d518ff0b3e4e5df8ddbb6418e320bc02bad0f91cb0b"
+  },
+  "/converter/pdf-pages/engine.worker.js": {
+    "bytes": 6423,
+    "sha256": "7824f0962e7ee888823f39623a7eae5e2f30621c19063e6a7456157d5b22954f"
+  },
+  "/converter/pdf-pages/pdf.min.mjs": {
+    "bytes": 537769,
+    "sha256": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42"
+  },
+  "/converter/pdf-pages/pdf.worker.min.mjs": {
+    "bytes": 1327591,
+    "sha256": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31"
+  },
+  "/converter/pdf-pages/prototype-assets.worker.js": {
+    "bytes": 887,
+    "sha256": "3f18c47d49b03c3f094759229924975e0ea13760200b102d2ae13358c334333d"
+  },
+  "/converter/pdf-pages/prototype.css": {
+    "bytes": 1415,
+    "sha256": "c8b376abc7d529732014dc3919ad7a8d8e3d92aac72ae71dee70d4b6ebd95fed"
+  },
+  "/converter/pdf-pages/prototype.mjs": {
+    "bytes": 8695,
+    "sha256": "4a0dc4eacd03f6e9ac1a9f67a28ef5d5cadd21c5cd8643102b74db243fb05e19"
+  },
+  "/converter/pdf-pages/qpdf-core.js": {
+    "bytes": 63423,
+    "sha256": "8d9642cbfea29e0c25aa3864b028fc9198f6af644352cf39b610ebcbc0a1f1b4"
+  },
+  "/converter/pdf-pages/qpdf-core.wasm": {
+    "bytes": 2200791,
+    "sha256": "9c69abbe63bf8cb8d257220e0ca43cfe38537806f839ddc71714f986fef31bfb"
+  },
+  "/converter/pdf-pages/thumbnail.worker.mjs": {
+    "bytes": 3314,
+    "sha256": "d99d9243a63354c91f3dc92fe515786e28884520aa4060a881c9e608eef391c9"
+  },
+  "/licenses/pdf-release-manifest.json": {
+    "bytes": 3101,
+    "sha256": "1c45c22350aa526797ced723d050c9f1c6b708041262bcfe4c0c112b59ce580b"
+  },
+  "/licenses/PDF-THIRD-PARTY-NOTICES.txt": {
+    "bytes": 192732,
+    "sha256": "19c2337177c8924e4d74a0c098fa59eba6bb80ea01767c10dad3337465b77178"
+  },
+  "/licenses/pdf-corejs-source-01.zip": {
+    "bytes": 317194,
+    "sha256": "ec1f75d72ff385e1c4459840dd518aa075a00fa41e2bd62b8d7b486664323147"
+  },
+  "/licenses/pdf-emscripten-source-01.zip": {
+    "bytes": 20971666,
+    "sha256": "27aeef2d9a22ed16445da48c9160d20225effb8d872b1a18065beeddbdd5a396"
+  },
+  "/licenses/pdf-emscripten-source-02.zip": {
+    "bytes": 11892390,
+    "sha256": "634d7f615a6750cf993ed9465013f1b8c3b08d9d9a741346949ee867932bc7d2"
+  },
+  "/licenses/pdf-integration-source.zip": {
+    "bytes": 76848,
+    "sha256": "6729b2215b416b6728b8709e4a63a5c538fcf4c608f966b8d19ff9d421da85be"
+  },
+  "/licenses/pdf-jpeg-source-01.zip": {
+    "bytes": 1081604,
+    "sha256": "bd1f0ceded5c30fe563f2506b44af32bf237aba9ffcdc1047358230c5ad14836"
+  },
+  "/licenses/pdf-pdfjs-source-01.zip": {
+    "bytes": 13404290,
+    "sha256": "dd0aedf943d4a94b5051df81ae47822ab1be71694e2e9f649552d98b387d0b10"
+  },
+  "/licenses/pdf-qpdf-source-01.zip": {
+    "bytes": 19735005,
+    "sha256": "be20b936a379b426663a8249dc0a710113bf348fa9e06a910c0a12a33e4da6a0"
+  },
+  "/licenses/pdf-source-inventory.json": {
+    "bytes": 3848,
+    "sha256": "f439c1653d186dcb87b566a5bf0dded55436f7d8ff9a2c5de572d1df4fe2ec0f"
+  },
+  "/licenses/pdf-zlib-source-01.zip": {
+    "bytes": 1567045,
+    "sha256": "77bdbada16d639c5f8a303c7d74f34e128fad0282a7936eb353e226dac6370ba"
+  },
+  "/licenses/": {
+    "bytes": 2644,
+    "sha256": "cf3895563805d82dc6b913073b9f9c35dec57439b9ef6b5ca9be7a59ff9fc084"
+  },
+  "/licenses/registry-source-01.zip": {
+    "bytes": 8306594,
+    "sha256": "5bba4f5ac854f14389a55a0f2911674d5fe3629112c127b447f4e7ee9655a2db"
+  }
+}
