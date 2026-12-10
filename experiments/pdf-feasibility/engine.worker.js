@@ -9,9 +9,9 @@ self.onmessage = async ({data}) => {
     const {limits, readStructure, pageSelection} = await import('./contract.mjs');
     const {wasm, files, operation, selection} = data;
     if (!(wasm instanceof ArrayBuffer) || wasm.byteLength > 3 * 1024 * 1024 ||
-        !['inspect', 'extract', 'merge'].includes(operation) || !Array.isArray(files) ||
+        !['inspect', 'extract', 'merge', 'preview'].includes(operation) || !Array.isArray(files) ||
         files.length < 1 || files.length > limits.files ||
-        (operation === 'extract' && files.length !== 1) || (operation === 'merge' && files.length < 2)) {
+        (['extract', 'preview'].includes(operation) && files.length !== 1) || (operation === 'merge' && files.length < 2)) {
       throw Error('Invalid PDF job.');
     }
     let total = 0;
@@ -75,6 +75,20 @@ self.onmessage = async ({data}) => {
     }
     if (operation === 'inspect') {
       self.postMessage({counts});
+      return;
+    }
+    if (operation === 'preview') {
+      const requested = pageSelection(selection, counts[0].pages.length);
+      if (requested.length !== 1) throw Error('Choose one page for preview.');
+      const normalized = await call(['--empty', '--stream-data=uncompress', '--decode-level=all',
+        '--object-streams=disable', '--externalize-inline-images', '--ii-min-bytes=0',
+        '--pages', inputs[0][0], String(requested[0]), '--', '/out.pdf'],
+      inputs, '/out.pdf', limits.preview, bytes => bytes.buffer);
+      const checked = await call([...inspectArgs, '/out.pdf', '/structure.json'], [['/out.pdf', normalized]],
+        '/structure.json', limits.structure, bytes =>
+          readStructure(JSON.parse(new TextDecoder('utf-8', {fatal: true}).decode(bytes)), {preview:true}));
+      if (checked.pages.length !== 1) throw Error('Preview did not pass the one-page check.');
+      self.postMessage({preview:normalized}, [normalized]);
       return;
     }
     const chosen = operation === 'extract' ? pageSelection(selection, counts[0].pages.length) : null;

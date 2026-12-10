@@ -7,6 +7,7 @@ export const limits = Object.freeze({
   output: 8 * 1024 * 1024,
   structure: 4 * 1024 * 1024,
   stream: 4 * 1024 * 1024,
+  preview: 2 * 1024 * 1024,
   decodedImagePixels: 12_000_000,
   imageEdge: 6000,
   files: 6, pages: 100, objects: 12000, structureNodes: 200000, depth: 64,
@@ -50,7 +51,7 @@ export function pageSelection(value, count) {
   return [...seen];
 }
 
-export function readStructure(value) {
+export function readStructure(value, {preview = false} = {}) {
   if (value?.version !== 2 || !Array.isArray(value.qpdf) || value.qpdf.length !== 2) failStructure();
   const [header, objects] = value.qpdf;
   if (!isObject(objects) || !Number.isSafeInteger(header?.maxobjectid) ||
@@ -96,11 +97,11 @@ export function readStructure(value) {
       if (!Number.isSafeInteger(length) || length < 0 || length > limits.stream) bad('Stream size exceeds the limit.');
       const filter = resolve(dict['/Filter']);
       const filters = filter === undefined ? [] : Array.isArray(filter) ? filter : [filter];
-      if (filters.length > 4 || filters.some(x => !allowedFilters.has(x))) bad('Stream encoding is not supported.');
+      if ((preview && filters.length) || filters.length > 4 || filters.some(x => !allowedFilters.has(x))) bad('Stream encoding is not supported.');
       if (dict['/Subtype'] === '/Image') {
         const w = resolve(dict['/Width']), h = resolve(dict['/Height']);
         if (![w, h].every(n => Number.isSafeInteger(n) && n > 0 && n <= limits.imageEdge) ||
-            (imagePixels += w * h) > limits.decodedImagePixels) bad('Image resource exceeds the limit.');
+            (imagePixels += w * h) > (preview ? 1_000_000 : limits.decodedImagePixels)) bad('Image resource exceeds the limit.');
       }
       scan(dict, 0);
     } else if (Object.hasOwn(object, 'value')) {

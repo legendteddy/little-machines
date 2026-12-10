@@ -19,3 +19,5 @@ button:not(:disabled):hover,a[download]:hover{background:#dceaf8}
 .actions,.ordering{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
 #bounds,#range-help{font-size:.9rem;color:#3e5268}
 [hidden]{display:none!important}
+
+#thumbnail{display:block;max-width:100%;height:auto;border:1px solid #a9b8c7}

@@ -29,6 +29,10 @@
     <div id="review" hidden>
       <p id="page-count"></p>
       <details><summary>Page size and rotation</summary><ul id="geometry"></ul></details>
+      <div id="thumbnail-area">
+        <p><button id="preview-page" type="button" disabled>Preview first output page</button></p>
+        <img id="thumbnail" alt="First output page preview" hidden>
+      </div>
       <p id="omission" hidden>For these files, ordinary document-level properties are not copied. Originals are unchanged.</p>
     </div>
     <p>Only ordinary static PDFs are supported. Files with encryption, forms, links, annotations or other unsupported document features are rejected.</p>

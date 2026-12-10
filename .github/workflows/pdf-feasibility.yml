@@ -29,6 +29,10 @@ jobs:
       - name: Install pinned independent test tools
         run: |
           set -euo pipefail
+          curl -fsSL --max-time 60 https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz -o /tmp/pdfjs.tgz
+          echo '7461aefcd27c4ef0dd76f9ca5760f09466eb6b3f934432670c12132e7b3d6faa  /tmp/pdfjs.tgz' | sha256sum -c -
+          mkdir /tmp/pdf-renderer
+          tar -xzf /tmp/pdfjs.tgz -C /tmp/pdf-renderer --strip-components=3 package/legacy/build/pdf.min.mjs package/legacy/build/pdf.worker.min.mjs
           python3 -m venv /tmp/pdf-venv
           /tmp/pdf-venv/bin/pip install --disable-pip-version-check PyMuPDF==1.26.6 pypdf==6.21.4 reportlab==4.4.9 pillow==12.1.1 fonttools==4.61.1 playwright==1.57.0
           /tmp/pdf-venv/bin/playwright install --with-deps chromium chrome msedge firefox webkit
@@ -36,7 +40,7 @@ jobs:
       - name: Page ranges, profile and resource contracts
         run: node --test experiments/pdf-feasibility/contract.test.mjs
       - name: Independently compare actual browser downloads
-        run: /tmp/pdf-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence.json --screenshots /tmp/pdf-captures
+        run: /tmp/pdf-venv/bin/python experiments/pdf-feasibility/smoke.py /tmp/pdf-capped --renderer /tmp/pdf-renderer --matrix chromium chrome edge firefox webkit --evidence /tmp/pdf-evidence.json --screenshots /tmp/pdf-captures
       - name: Upload feasibility evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

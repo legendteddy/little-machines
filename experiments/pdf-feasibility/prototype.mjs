@@ -2,7 +2,7 @@
 import {limits, pageSelection} from './contract.mjs';
 const get = name => document.getElementById(name);
 const workerBase = new URL('.', import.meta.url);
-let docs = [], jobId = 0, worker, timer, loader, busy = false, outputUrl, reviewed = false;
+let docs = [], jobId = 0, worker, timer, loader, busy = false, outputUrl, previewUrl, reviewed = false;
 const status = text => { get('status').textContent = text; };
 
 function clearDownload() {
@@ -10,6 +10,13 @@ function clearDownload() {
   outputUrl = null;
   get('download').removeAttribute('href');
   get('download').hidden = true;
+}
+
+function clearPreview() {
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = null;
+  get('thumbnail').removeAttribute('src');
+  get('thumbnail').hidden = true;
 }
 
 function stop() {
@@ -51,6 +58,7 @@ function redraw(focus = null) {
       b.addEventListener('click', () => {
         [docs[i], docs[i + delta]] = [docs[i + delta], docs[i]];
         clearDownload();
+        clearPreview();
         redraw({index: i + delta, label});
         status(doc.file.name + ' moved to position ' + (i + delta + 1) + '.');
       });
@@ -89,18 +97,20 @@ function redraw(focus = null) {
     get('page-count').textContent = reviewed ? e.message : '';
   }
   get('start').disabled = !valid || busy;
+  get('preview-page').disabled = !valid || busy;
   get('cancel').disabled = !busy;
   get('mode').disabled = busy;
   get('pages').disabled = busy;
 }
 
-function start(operation) {
+function start(operation, page = null) {
   stop();
-  clearDownload();
-  const id = jobId, sources = docs.map(item => item.file);
+  if (operation === 'preview') clearPreview();
+  else clearDownload();
+  const id = jobId, sources = operation === 'preview' ? [docs[0].file] : docs.map(item => item.file);
   busy = true;
   redraw();
-  status(operation === 'inspect' ? 'Checking PDF structure…' : 'Copying pages…');
+  status(operation === 'inspect' ? 'Checking PDF structure…' : operation === 'preview' ? 'Preparing page preview…' : 'Copying pages…');
   const fail = message => {
     if (id !== jobId) return;
     stop();
@@ -123,6 +133,26 @@ function start(operation) {
     worker.onmessage = ({data}) => {
       if (id !== jobId) return;
       if (data.error) return fail(data.error);
+      if (operation === 'preview' && data.preview instanceof ArrayBuffer) {
+        worker.terminate();
+        worker = new Worker(new URL('thumbnail.worker.mjs', workerBase), {type:'module'});
+        worker.onerror = () => fail('Page preview is unavailable. You can still create the PDF.');
+        worker.onmessage = ({data}) => {
+          if (id !== jobId || data?.type !== 'thumbnail') return;
+          if (!(data.png instanceof Blob) || data.png.size > 600000) {
+            fail('Page preview is unavailable within the limits. You can still create the PDF.');
+            return;
+          }
+          stop();
+          previewUrl = URL.createObjectURL(data.png);
+          get('thumbnail').src = previewUrl;
+          get('thumbnail').hidden = false;
+          redraw();
+          status('Page preview ready.');
+        };
+        worker.postMessage({type:'render', bytes:data.preview}, [data.preview]);
+        return;
+      }
       stop();
       if (operation === 'inspect') {
         docs.forEach((d, i) => d.info = data.counts[i]);
@@ -142,13 +172,14 @@ function start(operation) {
       }
       redraw();
     };
-    worker.postMessage({wasm, files, operation, selection: get('pages').value}, [wasm, ...files]);
+    worker.postMessage({wasm, files, operation, selection: page === null ? get('pages').value : String(page)}, [wasm, ...files]);
   }).catch(error => fail(error.message));
 }
 
 get('files').addEventListener('change', event => {
   stop();
   clearDownload();
+  clearPreview();
   const files = Array.from(event.target.files);
   reviewed = false;
   docs = [];
@@ -164,8 +195,12 @@ get('files').addEventListener('change', event => {
   if (docs.length) start('inspect');
   else { redraw(); status('No files selected.'); }
 });
-get('mode').addEventListener('change', () => { clearDownload(); redraw(); });
-get('pages').addEventListener('input', () => { clearDownload(); redraw(); });
+get('mode').addEventListener('change', () => { clearDownload(); clearPreview(); redraw(); });
+get('pages').addEventListener('input', () => { clearDownload(); clearPreview(); redraw(); });
+get('preview-page').addEventListener('click', () => {
+  try { start('preview', plan()[0].number); }
+  catch (e) { status(e.message); }
+});
 get('start').addEventListener('click', () => {
   try { plan(); start(get('mode').value); }
   catch (e) { status(e.message); }
@@ -181,4 +216,4 @@ get('cancel').addEventListener('click', () => {
   redraw();
   status('Cancelled. The original files were not changed.');
 });
-window.addEventListener('pagehide', () => { stop(); clearDownload(); });
+window.addEventListener('pagehide', () => { stop(); clearDownload(); clearPreview(); });

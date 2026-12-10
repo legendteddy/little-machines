@@ -26,10 +26,14 @@ CAPPED = {
     "qpdf-core.js": "8d9642cbfea29e0c25aa3864b028fc9198f6af644352cf39b610ebcbc0a1f1b4",
     "qpdf-core.wasm": "9c69abbe63bf8cb8d257220e0ca43cfe38537806f839ddc71714f986fef31bfb",
 }
+RENDERER = {
+    "pdf.min.mjs": "522ad2c83bc8a0010e7f0cc60d0892b77c8d2bf2c9702dc12288311d94270f42",
+    "pdf.worker.min.mjs": "b4c8353ded0d88d2e2009574a29eb4e0c3ff7e942ecdf51ef5f71566a9667f31",
+}
 BROWSERS = {"chromium": ("chromium", None), "chrome": ("chromium", "chrome"),
             "edge": ("chromium", "msedge"), "firefox": ("firefox", None),
             "webkit": ("webkit", None)}
-POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+POLICY = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; img-src blob:; style-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 def fixture(root):
     # PyMuPDF, with compressed objects, embedded CJK font, scan-like bitmap,
@@ -106,6 +110,13 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
     expect(banner).to_have_text("PDF review ready.", timeout=13000)
     page.locator("#pages").fill("2,1,3")
     expect(page.locator("#page-count")).to_have_text("3 pages in output")
+    page.get_by_role("button",name="Preview first output page").click()
+    expect(banner).to_have_text("Page preview ready.", timeout=13000)
+    thumb = page.get_by_alt_text("First output page preview")
+    expect(thumb).to_be_visible()
+    assert thumb.evaluate("(img) => [img.naturalWidth,img.naturalHeight]") == [227,360]
+    pixels = Image.open(io.BytesIO(thumb.screenshot())).convert("RGB")
+    assert any(g > 125 and b < 90 for _,g,b in pixels.getdata()), "Missing colored vector in preview"
     page.get_by_role("button",name="Create PDF").click()
     expect(banner).to_have_text("PDF ready to download.", timeout=13000)
     with page.expect_download() as down:
@@ -124,6 +135,9 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
     merge = assert_result(root, down.value.path().read_bytes(),
                           [("reportlab.pdf", i) for i in [0, 1]] + [("mupdf.pdf", i) for i in [0, 1, 2]])
     if screenshot_dir:
+        page.get_by_role("button",name="Preview first output page").click()
+        expect(banner).to_have_text("Page preview ready.", timeout=13000)
+        page.get_by_alt_text("First output page preview").wait_for()
         screenshot_dir.mkdir(parents=True, exist_ok=True)
         page.get_by_text("Page size and rotation").click()
         for label, width in (("desktop", 1280), ("tablet", 768), ("mobile", 390)):
@@ -151,17 +165,19 @@ def check_prototype(browser, base, root, engine_gate, screenshot_dir=None):
     chooser.set_input_files(root / "reportlab.pdf")
     expect(banner).to_have_text("PDF review ready.", timeout=13000)
     static = ["prototype.html", "prototype.css", "prototype.mjs", "contract.mjs",
-              "prototype-assets.worker.js", "qpdf-core.wasm", "engine.worker.js", "qpdf-core.js"]
+              "prototype-assets.worker.js", "qpdf-core.wasm", "engine.worker.js", "qpdf-core.js",
+              "thumbnail.worker.mjs", *RENDERER]
     assert all(method == "GET" and url in {base + "/" + name for name in static}
-               for method, url in requested), requested
+               for method, url in requested if not url.startswith("blob:")), requested
     page.close()
-    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": True, "inputLimitRejected": True, "structuralIndexLimitRejected": True}
+    return {"extract": len(extraction), "merge": len(merge), "annotationRejected": True, "assetOnlyRequests": True, "cancelAndRetry": True, "inputLimitRejected": True, "structuralIndexLimitRejected": True, "offscreenThumbnail": True}
 
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("engine", type=Path)
     p.add_argument("--matrix", nargs="+", choices=BROWSERS, default=["chromium"])
+    p.add_argument("--renderer", type=Path, required=True)
     p.add_argument("--executable")
     p.add_argument("--vendor-probe", action="store_true", help="Local-only comparison with the 512 MiB first feasibility build")
     p.add_argument("--evidence", type=Path)
@@ -172,6 +188,10 @@ def main():
         root = Path(d)
         for n, sha in (PROBE if args.vendor_probe else CAPPED).items():
             data = (args.engine / n).read_bytes()
+            assert hashlib.sha256(data).hexdigest() == sha, n
+            (root / n).write_bytes(data)
+        for n, sha in RENDERER.items():
+            data = (args.renderer / n).read_bytes()
             assert hashlib.sha256(data).hexdigest() == sha, n
             (root / n).write_bytes(data)
         fixture(root)
@@ -191,7 +211,7 @@ def main():
         large_index.add_metadata({"/Title": '"' * (2 * 1024 * 1024 + 100)})
         large_index.write(root / "large-index.pdf")
         for name in ("smoke.html", "smoke.mjs", "smoke.worker.js", "prototype.html", "prototype.css",
-                     "prototype.mjs", "prototype-assets.worker.js", "engine.worker.js", "contract.mjs"):
+                     "prototype.mjs", "prototype-assets.worker.js", "engine.worker.js", "contract.mjs", "thumbnail.worker.mjs"):
             (root / name).write_bytes(Path(__file__).with_name(name).read_bytes())
         engine_gate = Event()
         engine_gate.set()
