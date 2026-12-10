@@ -92,7 +92,7 @@ jobs:
       - name: Verify actual live XLSX import downloads and mixed ZIP bytes
         run: |
           set -euo pipefail
-          /tmp/product-venv/bin/python experiments/product-preview/xlsx-import-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-xlsx-import-evidence --quick
+          /tmp/product-venv/bin/python experiments/product-preview/xlsx-import-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-xlsx-import-evidence
       - name: Upload live XLSX import synthetic evidence
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
