@@ -53,3 +53,5 @@ After the first verified operations exist, evaluate a free-tier privacy-preservi
 - Deployment and package publishing require approval; no indefinite recurring tasks.
 
 The cross-browser maturity milestone added no formats and qualified the existing raster/CAD development preview. See the [exact hosted and live evidence](IMPLEMENTATION-HANDOVER.md#cross-browser-maturity-current-verified-public-preview). Physical Apple Safari and mobile qualification remain open. If separately approved, evaluate UTF-8 CSV ↔ TSV as a smaller, independently verifiable conversion category before spreadsheets or PDF.
+
+UTF-8 CSV and TSV are now implemented and hosted-qualified on the candidate branch; publication remains blocked pending applicable owner authorisation. No new format beyond these two or production capability changes were made. See the [structured data candidate evidence](IMPLEMENTATION-HANDOVER.md#structured-data-candidate-not-deployed).
