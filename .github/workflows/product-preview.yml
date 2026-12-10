@@ -24,11 +24,11 @@ jobs:
           set -euo pipefail
           node --version
           python3 -m venv /tmp/product-venv
-          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1
+          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1 openpyxl==3.1.5 et-xmlfile==2.0.0
           /tmp/product-venv/bin/playwright install --with-deps chromium firefox webkit chrome msedge
           npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
-          for source in experiments/converter-ui/{app,worker,operations,delimited,delimited.worker}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
-          node --test experiments/converter-ui/{operations,dxf-inspect,delimited}.test.mjs
+          for source in experiments/converter-ui/{app,worker,operations,delimited,delimited.worker,xlsx,zip}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
+          node --test experiments/converter-ui/{operations,dxf-inspect,delimited,xlsx}.test.mjs
       - name: Locked browser engine builds
         run: |
           set -euo pipefail
@@ -67,6 +67,22 @@ jobs:
           set -euo pipefail
           /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
             --matrix chromium chrome edge firefox webkit --table-matrix --include-json --evidence /tmp/delimited-evidence
+      - name: Independent XLSX browser and spreadsheet qualification
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libreoffice-calc
+          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site \
+            --matrix chromium chrome edge firefox webkit --workbook-matrix --evidence /tmp/xlsx-evidence
+      - name: Upload XLSX measurements and screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xlsx-qualification-${{ github.run_id }}
+          path: /tmp/xlsx-evidence/*
+          retention-days: 14
+          if-no-files-found: warn
       - name: Upload synthetic delimited-data measurements and captures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

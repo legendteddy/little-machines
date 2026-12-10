@@ -62,16 +62,17 @@ function rasterCapabilities(){
 const imageWarning=target=>target==='jpeg'?'JPEG is lossy and fills transparency with the selected background.':
   target==='webp'?'WebP is re-encoded using the quality setting.':'PNG does not restore detail previously lost in compression.';
 const labels = {csv:'CSV',tsv:'TSV',png:'PNG',jpeg:'JPEG',webp:'WebP',dxf: 'DXF', svg: 'SVG', dwg: 'DWG', json: 'DXF inspection (JSON)'};
-const dataLabel=f=>f==='json'?'Tabular JSON':labels[f];
+const dataLabel=f=>f==='xlsx'?'XLSX':f==='json'?'Tabular JSON':labels[f];
 const outputLabel=job=>job.data?dataLabel(job.result.format):labels[job.result.format];
-const tableTargets=f=>f==='csv'?['tsv','json']:f==='tsv'?['csv','json']:f==='json'?['csv','tsv']:[];
+const tableTargets=f=>f==='csv'?['tsv','json','xlsx']:f==='tsv'?['csv','json','xlsx']:f==='json'?['csv','tsv','xlsx']:[];
+const xlsxWarning='One worksheet of literal text. No formulas or automatic number/date conversion. Blank and missing fields can look the same in a spreadsheet.';
 const spreadsheetWarning='Cell text stays unchanged. Import columns as text in your spreadsheet; opening directly may evaluate formulas or reinterpret values.';
 const status = message => { element('status').textContent = message; };
 const eligibleRoutes=(job,includeLab)=>job.raster
   ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
   : job.data ? (job.hasTargets?tableTargets(job.format).map(target=>({id:'table-'+target,target,
-      warning:target==='json'?'Every field becomes a JSON string. No dates, numbers, booleans or nulls are inferred.':spreadsheetWarning,
-      scope:job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
+      warning:target==='xlsx'?xlsxWarning:target==='json'?'Every field becomes a JSON string. No dates, numbers, booleans or nulls are inferred.':spreadsheetWarning,
+      scope:target==='xlsx'?'Workbook export only. Zero-field records and unsupported cell text are rejected.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
         'UTF-8 quoted delimited text only. Record endings and quoting can change; fields and record order are checked.'})):[])
   : routesFor(job.format,runtime,{includeLab,includeHybrid})
   .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
@@ -322,13 +323,15 @@ function showData(job){
     select.value=job.format||'';
     select.disabled=['running','queued'].includes(job.state);
   }
-  element('data-summary').textContent=job.target==='table-json'?
+  element('data-summary').textContent=job.target==='table-xlsx'?
+    'Exports one worksheet named Data. Each field is a literal text cell. XLSX files cannot be imported here.':
+    job.target==='table-json'?
     'Output is UTF-8 tabular JSON: one array per record, with every field stored as text.':
     job.format==='json'?'Only row arrays of strings are accepted. Output uses UTF-8 without BOM and CRLF between records.':
     'Cell text and order stay unchanged. CSV/TSV output uses UTF-8 without BOM and CRLF between records.';
   const ready=summary&&!summary.error;
   const reimport=element('data-reimport');
-  reimport.hidden=!job.result||job.result.outputBlob.size<=INPUT_LIMIT;
+  reimport.hidden=!job.result||job.result.format==='xlsx'||job.result.outputBlob.size<=INPUT_LIMIT;
   reimport.textContent=reimport.hidden?'':reimportWarning;
   element('data-stats').hidden=!ready;
   element('data-risks').hidden=!ready||!summary.ragged;
@@ -382,14 +385,22 @@ async function acceptData(job,d,run){
   const info=job.dataInfo.choices[job.format], s=d.summary;
   if(s.rows!==info.rows||s.columns!==info.columns||s.cells!==info.cells||s.risky!==info.risky||s.ragged!==info.ragged)
     throw Error('Source inspection and conversion counts differ.');
-  const outputBlob=new Blob([d.bytes],{type:d.format==='json'?'application/json':d.format==='csv'?'text/csv;charset=utf-8':'text/tab-separated-values;charset=utf-8'});
+  const xlsx=d.format==='xlsx';
+  if(xlsx){
+    const header=new DataView(d.bytes);
+    if(header.byteLength<22||header.getUint32(0,true)!==0x04034b50)throw Error('Invalid XLSX container; nothing was retained.');
+  }
+  const outputBlob=new Blob([d.bytes],{type:xlsx?'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':d.format==='json'?'application/json':d.format==='csv'?'text/csv;charset=utf-8':'text/tab-separated-values;charset=utf-8'});
   const record={schema:'little-machines-delimited-v1',runtime:'browser-worker',preview:true,
     input:{format:job.format,bytes:job.file.size,bom:d.bom},
-    output:{format:d.format,bytes:outputBlob.size,bom:false,...(d.format==='json'?{representation:'array-of-string-arrays'}:{recordSeparator:'CRLF'})},
+    output:{format:d.format,bytes:outputBlob.size,...(xlsx?{representation:'literal-inline-text',worksheet:'Data'}:
+      {bom:false,...(d.format==='json'?{representation:'array-of-string-arrays'}:{recordSeparator:'CRLF'})})},
     counts:{records:s.rows,maxFields:s.columns,cells:s.cells,formulaLike:s.risky,ragged:s.ragged},timings:d.timings,
-    validation:{status:'field-values-and-record-order',checks:['Canonical output was reparsed and every field and record matched the input','No cell transformations were applied']},
-    details:{warnings:[d.format==='json'?'All values are strings, including text that may look like spreadsheet formulas.':spreadsheetWarning]}};
-  if(outputBlob.size>INPUT_LIMIT)record.details.warnings.push(reimportWarning);
+    validation:xlsx?{status:'bounded-workbook-generation',checks:['Input and generated worksheet dimensions and cell count matched',
+      'Archive format checked; workbook uses fixed internal parts and literal inline text cells']}:
+      {status:'field-values-and-record-order',checks:['Canonical output was reparsed and every field and record matched the input','No cell transformations were applied']},
+    details:{warnings:[xlsx?xlsxWarning:d.format==='json'?'All values are strings, including text that may look like spreadsheet formulas.':spreadsheetWarning]}};
+  if(!xlsx&&outputBlob.size>INPUT_LIMIT)record.details.warnings.push(reimportWarning);
   if(job.request.checksum){
     const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
     record.input.sha256=await hash(await job.file.arrayBuffer());record.output.sha256=await hash(d.bytes);
@@ -400,7 +411,7 @@ async function acceptData(job,d,run){
   if(bytes+jobs.reduce((sum,j)=>sum+(j.result?.bytes??0),0)>MAX_RESULT_BYTES)throw Error('Results exceed 24 MiB. Download and remove a result before retrying.');
   const outputUrl=URL.createObjectURL(outputBlob),reportUrl=URL.createObjectURL(report);
   job.result={format:d.format,record,outputBlob,outputUrl,reportUrl,previewUrl:null,urls:[outputUrl,reportUrl],bytes};
-  finish(job,'done','Field values and record order checked.');
+  finish(job,'done',xlsx?'Text workbook ready.':'Field values and record order checked.');
 }
 
 function showDetails() {
@@ -448,7 +459,7 @@ function showDetails() {
   }
   element('loss').hidden = !op||Boolean(job.raster&&op.target!=='jpeg');
   const risky=job.dataInfo?.choices[job.format]?.risky??0;
-  element('loss').textContent=job.data&&op&&op.target!=='json'&&risky?
+  element('loss').textContent=job.data&&op&&['csv','tsv'].includes(op.target)&&risky?
     risky.toLocaleString()+' potentially formula-like cells are unchanged. Import columns as text; opening directly may evaluate formulas or reinterpret values.':
     op?.warning??'';
   const feedback=element('selection-feedback');
@@ -458,7 +469,7 @@ function showDetails() {
   element('result').hidden = !result;
   if (!result) return;
 
-  element('result-summary').textContent = job.data?'Field values and record order checked':job.raster?'Format and dimensions checked · Visual fidelity unverified':labels[result.format] + ' · ' +
+  element('result-summary').textContent = job.data?(result.format==='xlsx'?'Literal-text workbook ready':'Field values and record order checked'):job.raster?'Format and dimensions checked · Visual fidelity unverified':labels[result.format] + ' · ' +
     result.record.output.bytes.toLocaleString() + ' bytes · Unverified fidelity';
   element('checks').textContent = result.record.validation.checks.join('. ') + '.';
   const units = result.format === 'dxf' ? 'mm' : result.record.details.units;
@@ -524,7 +535,7 @@ function syncControls() {
     : !allowLab.checked&&jobs.some(j=>!j.raster&&!j.data&&j.state==='detected'&&j.hasTargets)?'Enable manual laboratory routes to select a CAD operation.'
     : jobs.some(j=>j.data&&j.state==='detected'&&!j.format)?'Choose a source delimiter in Review & output.'
     : jobs.some(j=>j.state==='detected'&&j.hasTargets)?'Choose a target for each file you want to process.'
-    : done?jobs.filter(j=>j.result).every(j=>j.data)?'Outputs ready. Field values and record order checked.':
+    : done?jobs.filter(j=>j.result).every(j=>j.data&&j.result.format!=='xlsx')?'Outputs ready. Field values and record order checked.':
       'Outputs are ready to download. See each file’s validation notes.'
     : failed||cancelled?'Review the message for each affected file. Retry where available.'
     : 'No compatible operation is selected.';
@@ -562,7 +573,7 @@ function syncControls() {
       job.download.href=job.result.outputUrl;
       job.download.download=outputFilename(job);
       job.download.textContent='Download '+outputLabel(job);
-      job.download.setAttribute('aria-label','Download '+outputLabel(job)+' for '+job.file.name+(job.data?' (fields and record order checked)':' (unverified)'));
+      job.download.setAttribute('aria-label','Download '+outputLabel(job)+' for '+job.file.name+(job.data?(job.result.format==='xlsx'?' (literal text workbook)':' (fields and record order checked)'):' (unverified)'));
     }else{job.download.removeAttribute('href');job.download.removeAttribute('download');}
     job.retry.hidden = !['failed', 'cancelled'].includes(job.state) || !jobRoute(job);
     job.cancel.hidden = !immovable;

@@ -15,12 +15,19 @@ function header(length,build){
   build((p,n)=>v.setUint16(p,n,true),(p,n)=>v.setUint32(p,n,true));
   return bytes;
 }
-export async function makeZip(entries,budget){
+const workbookParts=Object.freeze(['[Content_Types].xml','_rels/.rels','xl/workbook.xml','xl/_rels/workbook.xml.rels','xl/worksheets/sheet1.xml']);
+export async function makeWorkbookZip(parts,budget){
+  if(!Array.isArray(parts)||parts.length!==workbookParts.length)throw Error('ZIP limits');
+  return zipStore(workbookParts.map((name,i)=>({name,blob:parts[i]})),budget,true);
+}
+export function makeZip(entries,budget){return zipStore(entries,budget,false);}
+async function zipStore(entries,budget,workbook){
   const limit=Math.min(budget,24*1024*1024);
   if(!Number.isSafeInteger(limit)||limit<=0||entries.length<1||entries.length>12)throw Error('ZIP limits');
   let payload=0;
   for(const {name,blob} of entries){
-    if(!(blob instanceof Blob)||(!blob.size&&!/\.(csv|tsv)$/i.test(name))||!/^[- a-z0-9_.]{1,130}\.(dxf|svg|dwg|json|png|jpe?g|webp|csv|tsv)$/i.test(name))throw Error('ZIP entry');
+    if(!(blob instanceof Blob)||(!blob.size&&(workbook||!/\.(csv|tsv)$/i.test(name)))||
+       (!workbook&&!/^[- a-z0-9_.]{1,130}\.(dxf|svg|dwg|json|png|jpe?g|webp|csv|tsv|xlsx)$/i.test(name)))throw Error('ZIP entry');
     payload+=blob.size;
   }
   if(payload>limit)throw Error('ZIP budget');
@@ -48,5 +55,6 @@ export async function makeZip(entries,budget){
   const end=header(22,(s,l)=>{
     l(0,0x06054b50);s(8,entries.length);s(10,entries.length);l(12,centralSize);l(16,offset);
   });
+  if(workbook&&offset+centralSize+end.length>limit)throw Error('ZIP budget');
   return new Blob([...local,...central,end],{type:'application/zip'});
 }
