@@ -36,3 +36,20 @@ jobs:
           name: pdf-feasibility
           path: /tmp/pdf-evidence.json
           retention-days: 14
+  capped-build:
+    timeout-minutes: 18
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compile a locally bounded engine from pinned upstream source
+        run: |
+          set -euo pipefail
+          mkdir /tmp/pdf-capped
+          chmod 0777 /tmp/pdf-capped
+          docker run --rm --mount "type=bind,src=$PWD/experiments/pdf-feasibility,dst=/qa,readonly" --mount type=bind,src=/tmp/pdf-capped,dst=/output \
+            emscripten/emsdk@sha256:f174124ff798a3ead1abef247d9a849c270b642d552fea500a42565ff210f765 \
+            bash -ec 'apt-get update -qq && apt-get install -y --no-install-recommends cmake build-essential curl ca-certificates && bash /qa/build-capped.sh /output'
+          python3 experiments/pdf-feasibility/wasm_memory.py /tmp/pdf-capped/qpdf-core.wasm 96
+          wc -c /tmp/pdf-capped/qpdf-core.{js,wasm}
