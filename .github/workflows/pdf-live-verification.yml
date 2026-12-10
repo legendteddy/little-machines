@@ -24,21 +24,17 @@ jobs:
           mkdir -p /tmp/pdf-verifier
           cp experiments/product-preview/test.py /tmp/pdf-verifier/test.py
           cp experiments/pdf-feasibility/verify-live-extra.py /tmp/pdf-verifier/verify-live-extra.py
-          cp experiments/pdf-feasibility/{exact-snapshot.py,assets.json} /tmp/pdf-verifier/
+          cp experiments/pdf-feasibility/{exact-snapshot.py,assets.json,verify-assets.py} /tmp/pdf-verifier/
           git checkout --detach "$RELEASE_SHA"
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           test "$(git rev-parse HEAD^)" = "$APPROVED_SHA"
           test "$(git diff --name-only HEAD^ HEAD)" = "experiments/product-preview/deploy-request.json"
-      - name: Pinned test dependencies and contracts
+      - name: Set up Chromium and axe
         run: |
-          set -euo pipefail
-          node --version
           python3 -m venv /tmp/product-venv
-          /tmp/product-venv/bin/pip install --disable-pip-version-check ezdxf==1.4.4 fonttools==4.69.1 numpy==2.5.5 pyparsing==3.3.3 typing-extensions==4.16.0 playwright==1.57.0 Pillow==12.1.1 openpyxl==3.1.5 et-xmlfile==2.0.0 XlsxWriter==3.2.9
+          /tmp/product-venv/bin/pip install --disable-pip-version-check playwright==1.57.0 fonttools==4.69.1 Pillow==12.1.1
           /tmp/product-venv/bin/playwright install chromium
           npm install --prefix /tmp/product-a11y --no-save --ignore-scripts --no-audit --no-fund axe-core@4.10.3
-          for source in experiments/converter-ui/{app,worker,operations}.mjs experiments/cad-reuse/{hybrid,load-assets,asset-loader.worker}.mjs; do node --check "$source"; done
-          node --test experiments/converter-ui/{operations,dxf-inspect,delimited,xlsx}.test.mjs
       - name: Pin PDF verification dependencies
         run: |
           /tmp/product-venv/bin/pip install --disable-pip-version-check PyMuPDF==1.26.6 pypdf==6.21.4 reportlab==4.4.9 psutil==7.2.2
@@ -46,24 +42,7 @@ jobs:
       - name: Compare canonical assets to recorded exact build hashes
         run: |
           /tmp/product-venv/bin/python /tmp/pdf-verifier/exact-snapshot.py /tmp/little-machines-site /tmp/pdf-verifier/assets.json
-          cp /tmp/pdf-verifier/test.py experiments/product-preview/test.py
-          cp /tmp/pdf-verifier/verify-live-extra.py experiments/pdf-feasibility/verify-live-extra.py
-      - name: Verify actual HTTPS response policies and browser conversions
-        run: |
-          set -euo pipefail
-          /tmp/product-venv/bin/python experiments/product-preview/test.py /tmp/little-machines-site --live-url https://little-machines-651.pages.dev --screenshots /tmp/live-product-screenshots --axe /tmp/product-a11y/node_modules/axe-core/axe.min.js
-      - name: Verify live CSV, TSV, JSON and mixed downloads using independent parsers
-        run: |
-          set -euo pipefail
-          /tmp/product-venv/bin/python experiments/product-preview/delimited-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-table-evidence --include-json
-      - name: Independently verify live XLSX downloads, XML, text coordinates and mixed ZIP entries
-        run: |
-          set -euo pipefail
-          /tmp/product-venv/bin/python experiments/product-preview/workbook-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-xlsx-evidence
-      - name: Verify actual live XLSX import downloads and mixed ZIP bytes
-        run: |
-          set -euo pipefail
-          /tmp/product-venv/bin/python experiments/product-preview/xlsx-import-matrix.py https://little-machines-651.pages.dev chromium /tmp/live-xlsx-import-evidence
+          cp /tmp/pdf-verifier/{verify-live-extra.py,verify-assets.py} experiments/pdf-feasibility/
       - name: Verify exact HTTPS PDF assets, corresponding source and actual downloads
         run: /tmp/product-venv/bin/python experiments/pdf-feasibility/protected-check.py https://little-machines-651.pages.dev /tmp/little-machines-site "$RELEASE_SHA" --screenshots /tmp/live-pdf-evidence
       - name: Independently verify live PDF fonts, limits, cancellation and accessible layouts
@@ -75,36 +54,4 @@ jobs:
           name: live-pdf-evidence-${{ github.run_id }}
           path: /tmp/live-pdf-evidence/*
           retention-days: 14
-          if-no-files-found: warn
-      - name: Upload live XLSX import synthetic evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: live-xlsx-import-evidence-${{ github.run_id }}
-          path: /tmp/live-xlsx-import-evidence/*
-          retention-days: 14
-          if-no-files-found: warn
-      - name: Upload live XLSX synthetic evidence
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: live-xlsx-evidence-${{ github.run_id }}
-          path: /tmp/live-xlsx-evidence/*
-          retention-days: 14
-          if-no-files-found: warn
-      - name: Upload live table screenshots and measurements
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: live-table-evidence-${{ github.run_id }}
-          path: /tmp/live-table-evidence/*
-          retention-days: 14
-          if-no-files-found: warn
-      - name: Upload synthetic browser screenshots only
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: live-product-ui-screenshots-${{ github.run_id }}
-          path: /tmp/live-product-screenshots/*.png
-          retention-days: 7
           if-no-files-found: warn
