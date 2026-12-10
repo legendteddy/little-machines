@@ -128,7 +128,10 @@ def run(origin,flavor,evidence,libreoffice=False,quick=False,executable=None):
         def upload(name,blob=None,state="ready"):
             t=perf_counter()
             source.set_input_files(file((folder/name).read_bytes() if blob is None else blob,name))
-            expect(job).to_have_attribute("data-state",state)
+            try:expect(job).to_have_attribute("data-state",state)
+            except AssertionError:
+                print("XLSX_IMPORT_SOURCE_STATE",name,job.get_attribute("data-state"),job.locator(".job-status").inner_text(),flush=True)
+                raise
             return round((perf_counter()-t)*1000,1)
         def download(selector="#download"):
             with page.expect_download() as dl:page.locator(selector).click()
@@ -185,14 +188,65 @@ def run(origin,flavor,evidence,libreoffice=False,quick=False,executable=None):
         if libreoffice:
             output=folder/"lo";output.mkdir()
             version=subprocess.check_output(["libreoffice","--version"],text=True,timeout=15).strip()
+            values=folder/"values-only.xlsx"
+            # Identifiers and formula-shaped text are strings in this separate
+            # fixture. Calc rewrites genuine Boolean cells as formulas on save.
+            lo_expected=[["0007","12345678901234567890","","  中文𠀀\nnext  "],[],
+                         ["7","46001","TRUE","=1+2"]]
+            with xlsxwriter.Workbook(values) as book:
+                ws=book.add_worksheet("Values")
+                for key,value in [("A1","0007"),("B1","12345678901234567890"),
+                                  ("D1","  中文𠀀\nnext  "),("C3","TRUE"),("D3","=1+2")]:
+                    ws.write_string(key,value)
+                ws.write_number("A3",7,book.add_format({"num_format":"0000"}))
+                ws.write_number("B3",46001,book.add_format({"num_format":"yyyy-mm-dd"}))
+                book.add_worksheet("Second")
             subprocess.run(["libreoffice",f"-env:UserInstallation={(folder/'lo-profile').as_uri()}","--headless",
-                "--convert-to","xlsx:Calc MS Excel 2007 XML","--outdir",str(output),str(folder/"shared.xlsx")],
+                "--convert-to","xlsx:Calc MS Excel 2007 XML","--outdir",str(output),str(folder/"shared.xlsx"),str(values)],
                 check=True,capture_output=True,timeout=60)
-            upload("lo.xlsx",(output/"shared.xlsx").read_bytes())
-            target.select_option("table-json");convert.click();expect(job).to_have_attribute("data-state","done")
-            actual=parse(download(),"json")
-            assert actual[:2]==expected[:2] and actual[2][:4]==expected[2][:4],actual
-        else:version=None
+
+            # Reproduce run 48511224341 exactly at the OOXML boundary: C3
+            # contains TRUE() with a cached 1 after LibreOffice re-saves it.
+            forbidden=(output/"shared.xlsx").read_bytes()
+            with ZipFile(folder/"shared.xlsx") as before,ZipFile(BytesIO(forbidden)) as after:
+                part="xl/worksheets/sheet1.xml"
+                before_cell=ET.fromstring(before.read(part)).find(".//"+S+"c[@r='C3']")
+                after_cell=ET.fromstring(after.read(part)).find(".//"+S+"c[@r='C3']")
+                assert before_cell.get("t")=="b" and before_cell.find(S+"f") is None
+                assert after_cell.find(S+"f").text=="TRUE()" and after_cell.find(S+"v").text=="1"
+                assert after.testzip() is None
+            upload("lo-boolean-resaved.xlsx",forbidden,state="failed")
+            msg=job.locator(".job-status").inner_text()
+            assert "Cached formula values are not used" in msg,msg
+            expect(page.locator("#download")).to_be_hidden()
+            sheet.select_option("1");expect(job).to_have_attribute("data-state","ready")
+            patched=(output/values.name).read_bytes()
+            with ZipFile(BytesIO(patched)) as z:
+                assert z.testzip() is None
+                root=ET.fromstring(z.read("xl/worksheets/sheet1.xml"))
+                assert not root.findall(".//"+S+"f")
+                assert root.find(".//"+S+"c[@r='A3']/"+S+"v").text=="7"
+                assert root.find(".//"+S+"c[@r='B3']/"+S+"v").text=="46001"
+            verifier=load_workbook(BytesIO(patched),read_only=True)
+            try:
+                ws=verifier["Values"]
+                assert [(ws[k].value,ws[k].data_type) for k in ["A1","B1","D1","C3","D3"]]==[
+                    ("0007","s"),("12345678901234567890","s"),("  中文𠀀\nnext  ","s"),("TRUE","s"),("=1+2","s")]
+            finally:verifier.close()
+            lo_times={}
+            for fmt in ("csv","tsv","json"):
+                start=perf_counter()
+                upload("lo-values-only.xlsx",patched)
+                target.select_option("table-"+fmt);convert.click()
+                expect(job).to_have_attribute("data-state","done")
+                data=download()
+                assert parse(data,fmt)==lo_expected,(fmt,parse(data,fmt),lo_expected)
+                lo_times[fmt]={"output_bytes":len(data),"sha256":sha256(data).hexdigest(),
+                               "load_to_download_ms":round((perf_counter()-start)*1000,1)}
+            lo={"version":version,"formula_fixture_sha256":sha256(forbidden).hexdigest(),
+                "values_fixture_sha256":sha256(patched).hexdigest(),"rejection":msg,"directions":lo_times}
+            print("XLSX_IMPORT_LIBREOFFICE "+json.dumps(lo),flush=True)
+        else:version=None;lo=None
         upload("shared.xlsx")
         sheet.focus();expect(sheet).to_be_focused()
         page.keyboard.press("Tab")
@@ -242,7 +296,7 @@ def run(origin,flavor,evidence,libreoffice=False,quick=False,executable=None):
             for i,n in enumerate(z.namelist()):assert z.read(n)==download(f".job:nth-child({i+1}) .job-download")
             assert parse(z.read(z.namelist()[0]),"csv")==expected
         assert not outside and not errors,(outside,errors)
-        result={"browser":flavor,"version":browser.version,"directions":"3/3","libreoffice":version,"keyboard_worksheet_controls":True,"scoped_axe":a11y,"timings":times}
+        result={"browser":flavor,"version":browser.version,"directions":"3/3","libreoffice":lo,"keyboard_worksheet_controls":True,"scoped_axe":a11y,"timings":times}
         print("XLSX_IMPORT "+json.dumps(result),flush=True)
         (evidence/f"{flavor}.json").write_text(json.dumps(result,indent=2)+"\n")
         browser.close()
