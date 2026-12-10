@@ -72,7 +72,7 @@ const eligibleRoutes=(job,includeLab)=>job.raster
   ? (job.rasterTargets??[]).map(target=>({id:'image-'+target,target,warning:imageWarning(target),scope:'Still images only. Pixels are decoded and re-encoded in this browser.'}))
   : job.data ? (job.hasTargets?tableTargets(job.format).map(target=>({id:'table-'+target,target,
       warning:target==='xlsx'?xlsxWarning:target==='json'?'Every field becomes a JSON string. No dates, numbers, booleans or nulls are inferred.':spreadsheetWarning,
-      scope:job.workbook?'Selected worksheet only. Stored values, not display formatting. No formulas or cached results.':target==='xlsx'?'Workbook export only, up to 4 MiB. Blank records without fields and unsupported cell text are rejected. Exact workbook round trips are not guaranteed.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
+      scope:job.workbook?workbookNotice:target==='xlsx'?'Workbook export only, up to 4 MiB. Blank records without fields and unsupported cell text are rejected. Exact workbook round trips are not guaranteed.':job.format==='json'||target==='json'?'Tabular JSON is an array of row arrays of strings. Header text stays in its original record.':
         'UTF-8 quoted delimited text only. Record endings and quoting can change; fields and record order are checked.'})):[])
   : routesFor(job.format,runtime,{includeLab,includeHybrid})
   .filter(op=>availableRoute(op)&&(!job.binary||op.id==='dxf-ascii'||op.id==='dxf-binary'));
@@ -310,7 +310,8 @@ function setDataFormat(job,format){
     job.targetSelect.value=job.target;
     job.hasTargets=Boolean(preferred);
     job.state='ready';
-    job.message=dataLabel(format)+' · '+choice.rows.toLocaleString()+' records · '+dataLabel(preferred)+' suggested';
+    const sheet=job.workbook?info.sheets[info.index]?.name:null;
+    job.message=dataLabel(format)+(sheet?' · '+sheet:'')+' · '+choice.rows.toLocaleString()+' records · '+dataLabel(preferred)+' suggested';
   }
 }
 function showData(job){
@@ -348,7 +349,9 @@ function showData(job){
     select.disabled=['running','queued'].includes(job.state);
   }
   element('data-heading').textContent=job.workbook?'Workbook':'Structured text';
-  element('data-summary').textContent=job.workbook?workbookNotice:job.target==='table-xlsx'?
+  element('workbook-extraction').hidden=!job.workbook;
+  element('workbook-policy').textContent=job.workbook?workbookNotice:'';
+  element('data-summary').textContent=job.workbook?'One worksheet only. Exports stored values, not Excel display formatting.':job.target==='table-xlsx'?
     'Exports one worksheet named Data, with every field stored as literal text.':
     job.target==='table-json'?
     'Output is UTF-8 tabular JSON: one array per record, with every field stored as text.':

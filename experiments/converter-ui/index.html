@@ -101,11 +101,12 @@
           </div>
           <section id="data-options" aria-labelledby="data-heading" hidden>
             <h3 id="data-heading">Structured text</h3>
+            <label id="workbook-settings" hidden>Worksheet <select id="workbook-sheet" aria-describedby="data-summary"></select></label>
             <p id="data-summary" class="note"></p>
+            <details id="workbook-extraction" hidden><summary>What is preserved?</summary><p id="workbook-policy" class="note"></p></details>
             <p id="data-stats" class="data-stats" hidden></p>
             <p id="data-reimport" class="loss" role="status" hidden></p>
             <p id="data-risks" class="loss" role="status" hidden></p>
-            <label id="workbook-settings" hidden>Worksheet <select id="workbook-sheet" aria-describedby="data-summary"></select></label>
             <div id="data-dialect" hidden><details id="data-settings">
               <summary>Source delimiter</summary>
               <label>Read fields separated by <select id="data-source">
