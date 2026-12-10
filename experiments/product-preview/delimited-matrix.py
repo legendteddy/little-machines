@@ -105,12 +105,14 @@ def run(origin, flavor, output):
             return got, visible, report
         upload(source_csv,"records.txt")
         expect(page.locator(".target")).to_have_value("table-tsv")
-        expect(page.locator("#data-risks")).to_contain_text("potentially formula-like cells")
+        expect(page.locator("#loss")).to_contain_text("potentially formula-like cells")
         expect(page.locator("#data-risks")).to_contain_text("different field counts")
         expect(page.locator("#data-preview")).to_contain_text("000123")
         expect(page.locator("#data-preview")).to_contain_text("<script>unsafe</script>")
         assert page.locator("#data-preview script").count()==0
-        page.locator("#data-header").check()
+        page.locator("#data-header").focus()
+        page.keyboard.press("Space")
+        expect(page.locator("#data-header")).to_be_checked()
         assert page.get_by_role("columnheader",name="Name",exact=True).count()==2
         expect(page.locator("#allow-lab")).not_to_be_checked()
         tsv,_,_=convert("tsv",rows)
@@ -119,6 +121,16 @@ def run(origin, flavor, output):
                 page.set_viewport_size({"width":w,"height":h})
                 actual=page.evaluate("innerWidth")
                 assert actual==w and page.evaluate("document.documentElement.scrollWidth")<=w,(name,actual)
+                if name=="mobile":
+                    grid=page.locator("#data-table-wrap")
+                    grid.focus()
+                    expect(grid).to_be_focused()
+                    assert grid.evaluate("e=>e.scrollWidth>e.clientWidth")
+                    page.keyboard.press("ArrowRight")
+                    page.wait_for_function("document.querySelector('#data-table-wrap').scrollLeft>0")
+                    grid.evaluate("e=>e.scrollLeft=0")
+                    page.locator("#details-heading").focus()
+                    page.evaluate("window.scrollTo(0,0)")
                 page.screenshot(path=str(output/("table-"+name+".png")),full_page=True,animations="disabled")
             page.set_viewport_size({"width":1280,"height":900})
         upload(source_tsv,"wrong-extension.csv")

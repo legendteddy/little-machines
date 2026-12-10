@@ -316,7 +316,7 @@ function showData(job){
   }
   const ready=summary&&!summary.error;
   element('data-stats').hidden=!ready;
-  element('data-risks').hidden=!ready||(!summary.risky&&!summary.ragged);
+  element('data-risks').hidden=!ready||!summary.ragged;
   header.checked=!!job.dataHeader;
   header.closest('label').hidden=!ready||!summary.rows;
   element('data-table-wrap').hidden=!ready||!summary.rows;
@@ -324,12 +324,9 @@ function showData(job){
   if(!ready){lastTable=null;table.replaceChildren();return;}
   element('data-stats').textContent=summary.rows.toLocaleString()+' records · up to '+summary.columns.toLocaleString()+' columns · Source '+sizeLabel(job.file.size)+
     (job.result?' → Output '+sizeLabel(job.result.outputBlob.size):'')+(info.bom?' · Source has UTF-8 BOM':'');
-  element('data-risks').textContent=[
-    summary.risky?summary.risky.toLocaleString()+' potentially formula-like cells. Output preserves them unchanged. In spreadsheets, import each column as text; do not open directly.':'',
-    summary.ragged?'Records have different field counts. Missing fields are not filled.':''
-  ].filter(Boolean).join(' ');
+  element('data-risks').textContent=summary.ragged?'Records have different field counts. Missing fields are not filled.':'';
   element('data-preview-note').textContent=(summary.shortened?'Preview is limited to the first 12 records, 8 fields and 120 code units per field. ':'')+
-    'First-record header setting changes this preview only.';
+    'Scroll to see more fields. The first-record header setting changes the preview only.';
   if(lastTable===summary&&lastHeader===header.checked)return;
   lastTable=summary;lastHeader=header.checked;
   const columns=Math.min(8,Math.max(1,summary.columns));
@@ -434,7 +431,10 @@ function showDetails() {
     detailJob=job;detailRoute=op?.id;detailResult=result;
   }
   element('loss').hidden = !op||Boolean(job.raster&&op.target!=='jpeg');
-  element('loss').textContent = op?.warning ?? '';
+  const risky=job.dataInfo?.choices[job.format]?.risky??0;
+  element('loss').textContent=job.data&&op&&risky?
+    risky.toLocaleString()+' potentially formula-like cells are unchanged. Import columns as text; opening directly may evaluate formulas or reinterpret values.':
+    op?.warning??'';
   const feedback=element('selection-feedback');
   feedback.hidden=!['running','queued','failed','cancelled'].includes(job.state);
   feedback.dataset.state=job.state;
@@ -467,7 +467,7 @@ function showDetails() {
     element('bounds').hidden = false;
   }
   const warnings=result.record.details.warnings.filter(warning=>warning!==op?.warning);
-  element('warnings').hidden=!warnings.length;
+  element('warnings').hidden=job.data||!warnings.length;
   element('warnings').replaceChildren(...warnings.map(warning => {
     const item = document.createElement('li');
     item.textContent = warning;
