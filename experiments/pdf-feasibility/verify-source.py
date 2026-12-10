@@ -75,7 +75,8 @@ def verify(site, expected):
         raise ValueError("Incomplete corresponding-source manifest")
     original = subprocess.check_output(["git","ls-tree","-r","--name-only",expected,"experiments/pdf-feasibility"],cwd=REPO,text=True)
     originals = set(original.splitlines()) | {"LICENSE","experiments/product-preview/build.py",
-        "experiments/product-preview/release_sources.py",".github/workflows/product-preview.yml"}
+        "experiments/product-preview/release_sources.py","experiments/product-preview/deploy.py",
+        ".github/workflows/product-preview.yml",".github/workflows/cloudflare-preview.yml"}
     with ZipFile(directory/PIN["PROJECT"]) as z:
         files = {n for n in z.namelist() if not n.endswith("/")}
         if files != originals or z.testzip() is not None:

@@ -13,4 +13,5 @@ temp="$(mktemp -d)"
 trap 'rm -rf "$temp"' EXIT
 curl -fsSL --max-time 70 https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-6.5.438.tgz -o "$temp/pdfjs.tgz"
 echo "7461aefcd27c4ef0dd76f9ca5760f09466eb6b3f934432670c12132e7b3d6faa  $temp/pdfjs.tgz" | sha256sum -c -
+python3 experiments/pdf-feasibility/audit-renderer.py "$temp/pdfjs.tgz"
 tar -xzf "$temp/pdfjs.tgz" -C "$renderer" --strip-components=3 package/legacy/build/pdf.min.mjs package/legacy/build/pdf.worker.min.mjs

@@ -23,6 +23,9 @@ SOURCES = {
     "pdfjs": ("https://codeload.github.com/mozilla/pdf.js/tar.gz/0a4153349dc473ba950fc17941c5ca7eda43c1de",
               "07510cf80f1c6ebaddb59d332e885213cadadc7d0bf10531138904be115d8e6f", 133676238,
               "Apache-2.0", ["LICENSE", "AUTHORS"]),
+    "corejs": ("https://registry.npmjs.org/core-js/-/core-js-3.51.0.tgz",
+               "2a7abc3121a44b75acdf02b9bdd7408e22633f70f422fc0bd5b9e00abb17bb31", 317056,
+               "MIT", ["LICENSE"]),
     "emscripten": ("https://codeload.github.com/emscripten-core/emscripten/tar.gz/aeb67926e7de656da38bc807d83050af93578758",
                    "0ce9586eb7c02a47921bf2a5395f151eed0bf9430c28f84864fac75a7a878dff", 32863764,
                    "MIT and bundled system-library terms", ["LICENSE", "AUTHORS", "system/lib/compiler-rt/LICENSE.TXT",
@@ -98,8 +101,19 @@ def pack(site, cache):
     dest = site / "licenses"
     commit = subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip()
     paths = ["LICENSE", "experiments/pdf-feasibility", "experiments/product-preview/build.py",
-             "experiments/product-preview/release_sources.py", ".github/workflows/product-preview.yml"]
+             "experiments/product-preview/release_sources.py", "experiments/product-preview/deploy.py",
+             ".github/workflows/product-preview.yml",".github/workflows/cloudflare-preview.yml"]
     subprocess.run(["git","archive","--format=zip","--output="+str(dest / PROJECT),commit,*paths], cwd=ROOT,check=True)
+    with tarfile.open(cache/"pdfjs.tar.gz","r:gz") as upstream:
+        lock_name=next(n for n in upstream.getnames() if n.count("/")==1 and n.endswith("/package-lock.json"))
+        with upstream.extractfile(lock_name) as stream:
+            locked=json.load(stream)["packages"]["node_modules/core-js"]
+    with (cache/"corejs.tar.gz").open("rb") as stream:
+        corejs_sha=hashlib.file_digest(stream,"sha512").digest()
+    import base64
+    if (locked["version"] != "3.51.0" or locked["resolved"] != SOURCES["corejs"][0] or
+        locked["integrity"] != "sha512-"+base64.b64encode(corejs_sha).decode("ascii")):
+        raise ValueError("Bundled core-js source does not match the renderer lockfile")
     inventory = {}
     notices = []
     for label, (url, sha, size, license, files) in SOURCES.items():
