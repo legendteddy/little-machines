@@ -169,7 +169,7 @@ def run(origin,flavor,output,run_lo=False):
                 page.screenshot(path=str(output/("xlsx-"+name+".png")),full_page=True,animations="disabled")
             page.set_viewport_size({"width":1280,"height":900})
 
-        max_cells=[["x"*32767, "\\n"*253]]
+        max_cells=[["x"*32767, chr(10)*253], [str(i) for i in range(256)]]
         upload(json.dumps(max_cells).encode(),"json")
         page.locator(".target").select_option("table-xlsx");page.locator("#convert").click()
         expect(page.locator(".job")).to_have_attribute("data-state","done")
